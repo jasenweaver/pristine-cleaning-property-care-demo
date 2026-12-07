@@ -1,17 +1,45 @@
 <!doctype html>
 <html lang="en">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" content="#fff8f7" />
-    <meta name="description" content="Thoughtful, detail-focused cleaning for homes, workplaces, and rental properties." />
-    <title>Pristine Cleaning & Property Care</title>
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  </head>
-  <body>
-    <div id="root"></div>
-    <script type="module" src="/src/main.tsx"></script>
-  </body>
-</html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#F8F6F2">
+<title>Pristine | Private Residential Care</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;1,400&family=Plus+Jakarta+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
+<script defer src="script.js"></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header>
+<a class="brand" href="#main">PRISTINE<small>CLEANING &amp; PROPERTY CARE</small></a>
+<nav aria-label="Main navigation"><a href="#services">Services</a><a href="#standard">The Standard</a><a href="#process">Process</a><a href="#area">Service Area</a></nav>
+<a class="button" href="#concierge">Request a Walkthrough</a>
+</header>
+<main id="main">
+<section class="hero">
+<div><p class="label">Private residential care</p><h1>Thoughtful care for fine homes—<em>handled with quiet consistency.</em></h1>
+<p class="lead">Recurring white-glove housekeeping, seasonal architectural detailing, and attentive property oversight for homeowners who expect every surface, finish, and detail to be respected.</p>
+<div class="actions"><a class="button" href="#concierge">Schedule a Private Walkthrough</a><a class="under" href="#services">Explore Care Tiers →</a></div></div>
+<img src="interior.webp" width="1100" height="733" alt="Morning light across a linen sofa, oak beams, and a limestone fireplace.">
+</section>
+<section class="proof" aria-label="Proposed operating standards"><small class="label">Proposed operating standards · Concept demo</small><ul><li>W-2 Career &amp; Vetted Staff</li><li>pH-Neutral, Surface-Safe Formulations</li><li>Fully Bonded &amp; Insured ($2M+)</li><li>Dedicated Two-Person Care Teams</li></ul></section>
+<section id="services" class="section"><p class="label">Services</p><h2>Residential care tiers</h2><div class="columns">
+<article><span class="number">I.</span><h3>Recurring White-Glove Care</h3><p>Weekly or bi-weekly housekeeping keeps your primary residence ready for guests.</p><ul><li>Consistent two-person team</li><li>Honed stone and hardwood protocols</li><li>Linen refresh, kitchen and bath detailing</li></ul></article>
+<article><span class="number">II.</span><h3>Seasonal &amp; Architectural Detailing</h3><p>A top-to-bottom reset for seasonal transitions, move-ins, and homes emerging from renovation.</p><ul><li>High-reach millwork and crown molding</li><li>Interior cabinetry and appliances</li><li>Window tracks and thresholds</li></ul></article>
+<article><span class="number">III.</span><h3>Stewardship &amp; Second-Home Care</h3><p>Scheduled oversight for secondary residences and for the weeks you spend away.</p><ul><li>Bi-weekly climate, leak and security checks</li><li>Pre-arrival home preparation</li><li>Vendor access supervision and photo reports</li></ul></article>
+</div></section>
+<section id="standard" class="section stone"><p class="label">The Pristine Standard</p><h2>Every surface in your home requires a different discipline.</h2><p class="lead">Our training starts with material chemistry. Acid can etch natural stone, abrasives strip patina from brass, and excess moisture can swell hardwood joints.</p>
+<div class="guide"><div id="tabs" aria-label="Material guide"></div><div id="protocol"></div></div></section>
+<section id="process" class="section"><p class="label">Process</p><h2>How we begin</h2><div class="columns">
+<article><span class="number">01</span><h3>Private In-Home Walkthrough</h3><p>We tour your residence together, note delicate finishes and security preferences, and deliver a flat-rate proposal within 24 hours.</p></article>
+<article><span class="number">02</span><h3>Custom Home Care Dossier</h3><p>We document room-by-room notes, alarm protocols, pet routines, and product sensitivities before the first visit.</p></article>
+<article><span class="number">03</span><h3>Consistent Scheduled Care</h3><p>The same vetted team arrives on your preferred schedule, completes a 45-point inspection, and leaves a discreet completion note.</p></article>
+</div></section>
+<figure class="section quote"><blockquote>“They treat our limestone floors and custom cabinetry with the exact same care we do. Having the same trusted team arrive every Thursday morning has given us back our weekends.”</blockquote><figcaption>— Private Residence Homeowner <small>Illustrative testimonial</small></figcaption></figure>
+<section id="concierge" class="section stone split"><div><p class="label">Request a walkthrough</p><h2>Begin with a quiet conversation.</h2><p>We respond personally within one business day to arrange a brief, no-obligation walkthrough of your home.</p><div id="area"><p class="label">Service area &amp; contact</p><p>New Braunfels, Texas, and nearby residences by arrangement. Leave your preferred email or mobile number for a personal reply.</p></div></div>
+<form><label>Full Name<input name="name" autocomplete="name" required maxlength="100"></label><label>Email or Mobile Number<input name="contact" autocomplete="off" required maxlength="150"></label><label>Neighborhood / Zip Code<input name="area" required maxlength="100"></label><label>Primary Care Interest<select name="interest" required><option value="">Select a service</option><option>Recurring White-Glove Care</option><option>Seasonal &amp; Architectural Detailing</option><option>Second-Home Stewardship</option><option>Move-In / Post-Renovation Detail</option></select></label><label>Brief Notes on Your Residence (Optional)<textarea name="notes" rows="2" maxlength="1200"></textarea></label><small>Demo inquiry. Use sample details. Nothing is sent or stored.</small><button class="button">Request Private Walkthrough</button></form>
+<div id="confirmation" role="status" tabindex="-1" hidden><h3>Your sample request is complete.</h3><p></p><button class="under" type="button">Start another request</button></div></section>
+</main></body></html>

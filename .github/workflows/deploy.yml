@@ -1,48 +1,30 @@
-name: Build and deploy to GitHub Pages
-
+name: Publish Pristine
 on:
   push:
     branches: [main]
   workflow_dispatch:
-
 permissions:
   contents: read
-
+  pages: write
+  id-token: write
 concurrency:
   group: pages
   cancel-in-progress: true
-
 jobs:
-  build:
+  publish:
     runs-on: ubuntu-latest
-    steps:
-      - name: Check out source
-        uses: actions/checkout@v6
-      - name: Set up Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: 20
-      - name: Install dependencies
-        run: npm install --no-audit --no-fund
-      - name: Build the website
-        run: npm run build
-      - name: Configure GitHub Pages
-        uses: actions/configure-pages@v5
-      - name: Upload the site artifact
-        uses: actions/upload-pages-artifact@v4
-        with:
-          path: dist
-
-  deploy:
     environment:
       name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
-    runs-on: ubuntu-latest
-    needs: build
-    permissions:
-      pages: write
-      id-token: write
+      url: ${{ steps.publish.outputs.page_url }}
     steps:
-      - name: Publish to GitHub Pages
-        id: deployment
+      - uses: actions/checkout@v6
+      - run: |
+          node --check script.js
+          mkdir site
+          cp index.html styles.css script.js interior.webp site/
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: site
+      - id: publish
         uses: actions/deploy-pages@v4

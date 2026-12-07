@@ -71,5 +71,5 @@ legend {font-size:var(--small);padding-right:var(--s)}
 }
 @media (max-width:600px) {
   .founder {grid-template-columns:minmax(0,1fr);gap:var(--m)}
-  .founder img {width:min(70%,18rem);aspect-ratio:3 / 2}
+  .founder img {width:100%;aspect-ratio:3 / 2}
 }

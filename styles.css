@@ -36,8 +36,8 @@ h2{font-size:var(--heading);max-width:21ch} h3,.number{font-size:var(--subheadin
 article{padding-right:var(--l)}.number{display:block;color:var(--brass);margin-bottom:var(--l)}
 article ul{padding-left:var(--m);font-size:var(--small)}article li{margin-block:var(--s)}
 .guide{display:grid;grid-template-columns:2fr 3fr;gap:var(--xl)}
-#tabs button{width:100%;display:block;text-align:left;background:transparent;border:0;border-bottom:1px solid var(--line);padding:var(--m) 0}
-#tabs button[aria-selected=true]{color:var(--ink);font-weight:600;border-bottom-color:var(--brass)}
+#tabs a{width:100%;display:block;text-align:left;background:transparent;border:0;border-bottom:1px solid var(--line);padding:var(--m) 0}
+#tabs a[aria-selected=true]{color:var(--ink);font-weight:600;border-bottom-color:var(--brass)}
 #protocol dl{margin:var(--l) 0 0}dt{font-weight:600;color:var(--ink)}dd{margin:0 0 var(--m)}
 .quote{margin:0;border-top:1px solid var(--line);text-align:center}
 blockquote{max-width:34ch;margin:auto;font-size:clamp(2rem,3.6vw,4rem);font-style:italic}
@@ -103,3 +103,19 @@ footer {display:grid;grid-template-columns:1fr 1fr;gap:var(--xl);padding:var(--x
 @media(max-width:800px){.services{grid-template-columns:1fr}.index-title{position:static}}
 @media(max-width:600px){footer{grid-template-columns:1fr}.brand svg{width:8.5rem}}
 @media(prefers-reduced-motion:reduce){.photo-mat img{animation:none}.under span,.under::after{transition:none}}
+
+.brand {display:inline-flex;flex-direction:column;align-items:flex-start;flex-shrink:0;margin-inline:0;padding-inline:0}
+.brand svg {overflow:visible}
+#tabs a[aria-selected=true] {border-bottom-color:var(--brass)}
+#protocol dl {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--l)}
+#protocol dd {margin:var(--s) 0 0}
+#protocol section+section:not([hidden]) {margin-top:var(--l)}
+#protocol [role=tabpanel]:not([hidden]) {margin-top:0}
+#area:target {animation:area-arrival 1.5s ease-out}
+@keyframes area-arrival {from{background:var(--stone)}to{background:var(--bone)}}
+.portrait-frame {min-width:0;margin:0;padding:var(--s);border:1px solid var(--line);background:var(--stone)}
+.portrait-frame figcaption {margin:var(--s) 0 0;text-align:left;font:italic 400 1rem/1.35 var(--serif)}
+#estimate {position:relative}
+#estimate.changing::before {content:attr(data-previous);position:absolute;inset:0;pointer-events:none;background:var(--stone);animation:old-estimate 240ms ease-out forwards}
+@keyframes old-estimate {to{opacity:0;visibility:hidden}}
+@media(prefers-reduced-motion:reduce){#area:target{animation:none}#estimate.changing::before{display:none}}

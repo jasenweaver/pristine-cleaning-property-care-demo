@@ -83,9 +83,13 @@ function updateEstimate() {
   const amount = (72 + 13 * fields.beds.valueAsNumber + 21 * fields.baths.valueAsNumber
     + Math.max(0, fields.size.valueAsNumber - 1000) * 0.04) * Number(fields.frequency.value)
     + (fields.oven.checked ? 35 : 0) + (fields.fridge.checked ? 25 : 0);
-  document.querySelector('#estimate').textContent = rooms.every(input => input.validity.valid)
+  const output = document.querySelector('#estimate');
+  const range = rooms.every(input => input.validity.valid)
     ? '$' + Math.floor(amount * .9 / 5) * 5 + '–$' + Math.ceil(amount * 1.12 / 5) * 5 + ' per visit'
     : 'Enter your home details for an estimate.';
+  if (output.textContent === range) return;
+  output.textContent = range;
+  if (!matchMedia('(prefers-reduced-motion: reduce)').matches) output.animate([{opacity:.45},{opacity:1}], {duration:240});
 }
 function choosePath(path) {
   fields.interest.value = path;
@@ -94,11 +98,13 @@ function choosePath(path) {
   }
   form.hidden = false;
   confirmation.hidden = true;
-  form.querySelector('button').textContent = labels[path];
+  document.querySelector('#estimate-summary').hidden = path !== 'home';
+  for (const button of form.querySelectorAll('[data-mode]')) button.setAttribute('aria-pressed', String(button.dataset.mode === path));
+  form.querySelector('button.button').textContent = labels[path];
   updateEstimate();
 }
 document.querySelectorAll('[data-path]').forEach(link => link.addEventListener('click', () => choosePath(link.dataset.path)));
-fields.interest.addEventListener('change', () => choosePath(fields.interest.value));
+form.querySelectorAll('[data-mode]').forEach(button => button.addEventListener('click', () => choosePath(button.dataset.mode)));
 form.addEventListener('input', () => {
   fields.arrival.setCustomValidity('');
   updateEstimate();
@@ -119,7 +125,7 @@ form.addEventListener('submit', event => {
     fields.arrival.setCustomValidity('Choose an arrival after checkout.');
   }
   if (!form.reportValidity()) return;
-  confirmation.querySelector('p').textContent = fields.interest.selectedOptions[0].text + ' · ' + form.elements.area.value.trim() + '. This preview has not scheduled a visit.';
+  confirmation.querySelector('p').textContent = form.querySelector('[aria-pressed="true"]').textContent + ' · ' + form.elements.area.value.trim() + (fields.interest.value === 'home' ? ' · ' + document.querySelector('#estimate').textContent : '');
   form.hidden = true;
   confirmation.hidden = false;
   confirmation.focus();

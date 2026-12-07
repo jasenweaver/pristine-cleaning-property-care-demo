@@ -50,12 +50,24 @@ form button{justify-self:start}[hidden]{display:none!important}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{transition:none!important;animation:none!important}}
 
 .services,.founder {border-top:1px solid var(--line)}
-.founder {display:grid;grid-template-columns:minmax(0,4fr) minmax(0,5fr);align-items:center;gap:var(--section)}
-.founder img {width:100%;max-height:28rem;object-fit:cover}
+.founder {display:grid;grid-template-columns:auto minmax(0,58ch);align-items:center;justify-content:center;gap:clamp(2rem,6vw,6rem)}
+.founder img {
+  display:block;
+  width:clamp(180px,21vw,280px);
+  max-width:100%;
+  height:auto;
+}
 .signature,#estimate {font:italic 400 var(--subheading)/1.15 var(--serif);color:var(--ink)}
 fieldset {min-width:0;margin:0;padding:var(--m) 0;border:0;border-block:1px solid var(--line)}
 fieldset label,fieldset output {display:block;margin-bottom:var(--m)}
 legend {font-size:var(--small);padding-right:var(--s)}
 .pair {display:grid;grid-template-columns:1fr 1fr;gap:var(--m)}
 .extras input {display:inline;width:auto;margin-right:var(--s);accent-color:var(--ink)}
-@media(max-width:800px){.founder{grid-template-columns:1fr;gap:var(--l)}}
+@media (min-width:601px) and (max-width:1024px) {
+  .founder img {width:160px}
+  .founder {gap:var(--xl)}
+}
+@media (max-width:600px) {
+  .founder {grid-template-columns:minmax(0,1fr);gap:var(--m)}
+  .founder img {width:112px}
+}

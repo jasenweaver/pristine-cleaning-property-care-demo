@@ -21,7 +21,7 @@ jobs:
       - run: |
           node --check script.js
           mkdir site
-          cp index.html styles.css script.js interior.webp site/
+          cp index.html styles.css script.js interior.webp courtney.webp site/
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v4
         with:

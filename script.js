@@ -76,6 +76,34 @@ selectMaterial(0);
 
 const form = document.querySelector('form');
 const confirmation = document.querySelector('#confirmation');
+const fields = form.elements;
+const labels = {home: 'Request home care', rental: 'Request turnover', visit: 'Request walkthrough'};
+function updateEstimate() {
+  const rooms = [fields.beds, fields.baths, fields.size];
+  const amount = (72 + 13 * fields.beds.valueAsNumber + 21 * fields.baths.valueAsNumber
+    + Math.max(0, fields.size.valueAsNumber - 1000) * 0.04) * Number(fields.frequency.value)
+    + (fields.oven.checked ? 35 : 0) + (fields.fridge.checked ? 25 : 0);
+  document.querySelector('#estimate').textContent = rooms.every(input => input.validity.valid)
+    ? '$' + Math.floor(amount * .9 / 5) * 5 + '–$' + Math.ceil(amount * 1.12 / 5) * 5 + ' per visit'
+    : 'Enter your home details for an estimate.';
+}
+function choosePath(path) {
+  fields.interest.value = path;
+  for (const group of form.querySelectorAll('fieldset')) {
+    group.hidden = group.disabled = group.dataset.fields !== path;
+  }
+  form.hidden = false;
+  confirmation.hidden = true;
+  form.querySelector('button').textContent = labels[path];
+  updateEstimate();
+}
+document.querySelectorAll('[data-path]').forEach(link => link.addEventListener('click', () => choosePath(link.dataset.path)));
+fields.interest.addEventListener('change', () => choosePath(fields.interest.value));
+form.addEventListener('input', () => {
+  fields.arrival.setCustomValidity('');
+  updateEstimate();
+});
+choosePath('home');
 form.addEventListener('input', event => event.target.setCustomValidity(''));
 form.addEventListener('submit', event => {
   event.preventDefault();
@@ -87,14 +115,18 @@ form.addEventListener('submit', event => {
   for (const field of [form.elements.namedItem('name'), form.elements.area]) {
     field.setCustomValidity(field.value.trim() ? '' : 'Please complete this field.');
   }
+  if (fields.interest.value === 'rental' && fields.arrival.value <= fields.checkout.value) {
+    fields.arrival.setCustomValidity('Choose an arrival after checkout.');
+  }
   if (!form.reportValidity()) return;
-  confirmation.querySelector('p').textContent = form.elements.interest.value + ' · ' + form.elements.area.value.trim() + '. This preview has not scheduled a visit.';
+  confirmation.querySelector('p').textContent = fields.interest.selectedOptions[0].text + ' · ' + form.elements.area.value.trim() + '. This preview has not scheduled a visit.';
   form.hidden = true;
   confirmation.hidden = false;
   confirmation.focus();
 });
 confirmation.querySelector('button').addEventListener('click', () => {
   form.reset();
+  choosePath('home');
   confirmation.hidden = true;
   form.hidden = false;
   form.elements.namedItem('name').focus();

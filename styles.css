@@ -48,3 +48,14 @@ input,select,textarea{display:block;width:100%;background:transparent;border:0;b
 form button{justify-self:start}[hidden]{display:none!important}
 @media(max-width:800px){:root{--section:4.5rem;--offset:9rem}header{flex-wrap:wrap}nav{order:3;width:100%;justify-content:space-between;gap:var(--s)}.hero,.split,.guide{grid-template-columns:1fr;gap:var(--xl)}.hero img{height:clamp(280px,55vw,420px)}.columns{grid-template-columns:1fr}article+article{border-left:0;border-top:1px solid var(--line);padding:var(--l) 0 0;margin-top:var(--l)}.proof ul{grid-template-columns:1fr 1fr;gap:var(--m)}.proof li:nth-child(odd){border:0;padding-left:0}header .button{padding:var(--s) var(--m)}}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{transition:none!important;animation:none!important}}
+
+.services,.founder {border-top:1px solid var(--line)}
+.founder {display:grid;grid-template-columns:minmax(0,4fr) minmax(0,5fr);align-items:center;gap:var(--section)}
+.founder img {width:100%;max-height:28rem;object-fit:cover}
+.signature,#estimate {font:italic 400 var(--subheading)/1.15 var(--serif);color:var(--ink)}
+fieldset {min-width:0;margin:0;padding:var(--m) 0;border:0;border-block:1px solid var(--line)}
+fieldset label,fieldset output {display:block;margin-bottom:var(--m)}
+legend {font-size:var(--small);padding-right:var(--s)}
+.pair {display:grid;grid-template-columns:1fr 1fr;gap:var(--m)}
+.extras input {display:inline;width:auto;margin-right:var(--s);accent-color:var(--ink)}
+@media(max-width:800px){.founder{grid-template-columns:1fr;gap:var(--l)}}

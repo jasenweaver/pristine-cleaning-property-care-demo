@@ -101,3 +101,23 @@ confirmation.querySelector('button').addEventListener('click', () => {
   form.hidden = false;
   form.elements.namedItem('name').focus();
 });
+
+const menuButton = document.querySelector('.menu-toggle');
+const primaryNav = document.querySelector('#primary-nav');
+function closeMenu() {
+  menuButton.setAttribute('aria-expanded', 'false');
+}
+menuButton.addEventListener('click', () => {
+  menuButton.setAttribute('aria-expanded', String(menuButton.getAttribute('aria-expanded') !== 'true'));
+});
+primaryNav.addEventListener('click', closeMenu);
+document.addEventListener('keydown', event => {
+  if (event.key === 'Escape' && menuButton.getAttribute('aria-expanded') === 'true') {
+    closeMenu();
+    menuButton.focus();
+  }
+});
+document.addEventListener('click', event => {
+  if (!event.target.closest('header')) closeMenu();
+});
+matchMedia('(max-width:800px)').addEventListener('change', closeMenu);

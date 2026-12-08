@@ -15,10 +15,14 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
       - run: |
-          node --check script.js
           mkdir site
-          cp index.html styles.css script.js workplace.jpg courtney.webp favicon.svg site/
+          npx --yes tailwindcss@3.4.17 -i tailwind.css -o site/styles.css --content index.html --minify
+          cat styles.css >> site/styles.css
+          cp index.html workplace.jpg favicon.svg site/
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v4
         with:

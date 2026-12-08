@@ -1,3 +1,3 @@
-# Pristine Cleaning & Property Care
+# Pristine Commercial Cleaning
 
-Open index.html locally or serve this directory with any static web server. The material guide and simulated walkthrough form use vanilla JavaScript. The form transmits no data. Typography uses Google Fonts with local system fallbacks.
+Static commercial cleaning concept for New Braunfels businesses. The facility walkthrough form runs locally and transmits no data. Deploy via the included Pages workflow.

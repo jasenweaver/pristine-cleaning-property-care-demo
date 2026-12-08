@@ -22,3 +22,7 @@ form{display:grid;gap:1.1rem}.pair{display:grid;grid-template-columns:1fr 1fr;ga
 @media(max-width:850px){nav{display:none}.hero-grid,.split{grid-template-columns:1fr}.hero img{height:auto;aspect-ratio:3/2}.cards{grid-template-columns:1fr}.bar ul{grid-template-columns:1fr 1fr}}
 @media(max-width:520px){body{font-size:1rem}.top{gap:.4rem}.top .cta{padding:.5rem;font-size:.82rem}.brand{font-size:.92rem}.brand svg{width:23px;flex:none}.top{min-height:4.5rem}.brand small{font-size:.8rem}.bar ul,.pair{grid-template-columns:1fr}.hero .cta{width:100%}}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+.owner-bar ul {grid-template-columns:repeat(3,minmax(0,1fr))}
+.owner-bar strong {display:block;color:var(--navy)}
+.owner-bar li p {margin:.4rem 0 0;font-weight:400}
+@media(max-width:700px){.owner-bar ul{grid-template-columns:1fr}}

@@ -57,14 +57,15 @@ function updateEstimate() {
 }
 function choosePath(path) {
   fields.interest.value = path;
-  for (const group of form.querySelectorAll('fieldset')) {
+  for (const group of form.querySelectorAll('[data-fields]')) {
     group.hidden = group.disabled = group.dataset.fields !== path;
   }
   form.hidden = false;
   confirmation.hidden = true;
   document.querySelector('#estimate-summary').hidden = path !== 'home';
   for (const button of form.querySelectorAll('[data-mode]')) button.setAttribute('aria-pressed', String(button.dataset.mode === path));
-  form.querySelector('button.button').textContent = labels[path];
+  document.querySelector('#request').textContent = labels[path];
+  setStep(1);
   updateEstimate();
 }
 document.querySelectorAll('[data-path]').forEach(link => link.addEventListener('click', () => choosePath(link.dataset.path)));
@@ -73,10 +74,32 @@ form.addEventListener('input', () => {
   fields.arrival.setCustomValidity('');
   updateEstimate();
 });
+const scopeStep = document.querySelector('#scope-step');
+const contactStep = document.querySelector('#contact-step');
+const stepLabel = document.querySelector('#step-label');
+function setStep(step) {
+  const contact = step === 2;
+  scopeStep.hidden = contact;
+  contactStep.hidden = contactStep.disabled = !contact;
+  document.querySelector('#continue').hidden = contact;
+  for (const item of form.querySelectorAll('#request, #back, .reply-note')) item.hidden = !contact;
+  stepLabel.textContent = contact ? 'Step 2 of 2: Contact & Preferences' : 'Step 1 of 2: Property & Scope';
+}
+function continueForm() {
+  if (fields.interest.value === 'rental' && fields.arrival.value && fields.arrival.value <= fields.checkout.value) {
+    fields.arrival.setCustomValidity('Choose an arrival after checkout.');
+  }
+  if (!form.reportValidity()) return;
+  setStep(2);
+  stepLabel.focus();
+}
+document.querySelector('#continue').addEventListener('click', continueForm);
+document.querySelector('#back').addEventListener('click', () => { setStep(1); stepLabel.focus(); });
 choosePath('home');
 form.addEventListener('input', event => event.target.setCustomValidity(''));
 form.addEventListener('submit', event => {
   event.preventDefault();
+  if (contactStep.hidden) { continueForm(); return; }
   const contact = form.elements.contact;
   const value = contact.value.trim();
   const email = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
@@ -99,7 +122,7 @@ confirmation.querySelector('button').addEventListener('click', () => {
   choosePath('home');
   confirmation.hidden = true;
   form.hidden = false;
-  form.elements.namedItem('name').focus();
+  stepLabel.focus();
 });
 
 const menuButton = document.querySelector('.menu-toggle');
@@ -121,3 +144,26 @@ document.addEventListener('click', event => {
   if (!event.target.closest('header')) closeMenu();
 });
 matchMedia('(max-width:800px)').addEventListener('change', closeMenu);
+
+const bar = document.querySelector('.mobile-bar');
+const hero = document.querySelector('.hero');
+const plan = document.querySelector('#plan');
+if ('IntersectionObserver' in window) {
+  const positionObserver = new IntersectionObserver(() => {
+    const visible = hero.getBoundingClientRect().bottom <= 0 && plan.getBoundingClientRect().top >= innerHeight;
+    bar.classList.toggle('visible', visible);
+    bar.inert = !visible;
+  });
+  positionObserver.observe(hero);
+  positionObserver.observe(plan);
+  if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    const entryObserver = new IntersectionObserver(entries => {
+      for (const entry of entries) {
+        if (!entry.isIntersecting) continue;
+        entry.target.animate([{opacity:.85, transform:'translateY(5px)'},{opacity:1, transform:'none'}], {duration:280});
+        entryObserver.unobserve(entry.target);
+      }
+    });
+    document.querySelectorAll('main > .section').forEach(section => entryObserver.observe(section));
+  }
+}

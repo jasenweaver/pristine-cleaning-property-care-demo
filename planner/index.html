@@ -53,7 +53,11 @@ input,textarea,select{background:#fffefa;border-color:#c9c3b8;border-radius:2px}
 
 .homehead{display:flex;justify-content:space-between;align-items:end;gap:24px;padding:10px 0 28px;border-bottom:1px solid var(--line)}.homehead h1{margin:4px 0}.homehead p{color:#606b79}.homeactions{display:flex;gap:9px}.home-kpis{display:grid;grid-template-columns:repeat(3,1fr);margin:0 0 34px;border-bottom:1px solid var(--line)}.home-kpis button{display:flex;flex-direction:column;align-items:flex-start;text-align:left;border:0;border-right:1px solid var(--line);border-radius:0;background:transparent;padding:21px 24px;min-height:120px}.home-kpis button:first-child{padding-left:0}.home-kpis button:last-child{border-right:0}.home-kpis button span,.home-kpis button small{font-size:11px;letter-spacing:.13em;color:#746950}.home-kpis button strong{font:34px Georgia,serif;color:var(--navy);margin:5px 0}.home-kpis button small{letter-spacing:0;font-size:13px;color:#667080}.home-columns{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(300px,.75fr);gap:50px}.home-section{border-top:2px solid var(--navy);padding-top:16px}.section-title{display:flex;justify-content:space-between;align-items:end;gap:12px;margin-bottom:10px}.section-title h2{font-size:27px}.home-visit{display:grid;grid-template-columns:108px minmax(0,1fr) auto;gap:14px;align-items:center;padding:17px 0;border-top:1px solid var(--line)}.home-visit time{font-size:13px;color:#765e35}.home-visit time b{display:block;color:var(--navy);font-weight:650}.home-visit p,.home-invoice p{font-size:13px;color:#667080}.home-visit button,.home-invoice button{min-width:62px}.home-side{display:grid;gap:28px}.home-invoice{display:grid;grid-template-columns:1fr auto auto;gap:12px;align-items:center;padding:14px 0;border-top:1px solid var(--line)}.home-invoice>strong{color:var(--navy);font-variant-numeric:tabular-nums}.home-task{display:flex;justify-content:space-between;align-items:center;border-top:1px solid var(--line);min-height:46px}.empty-state{padding:16px 0;color:#687281;font-size:14px}.home-footer{display:flex;align-items:center;gap:10px;margin-top:36px;padding-top:20px;border-top:1px solid var(--line)}.home-footer span{margin-right:auto;color:#667080;font-family:Georgia,serif;font-size:18px}
 @media(max-width:740px){.homehead{align-items:flex-start;flex-direction:column;padding-bottom:18px}.homeactions{width:100%}.homeactions>*{flex:1}.home-kpis{grid-template-columns:1fr;margin-bottom:24px}.home-kpis button{display:grid;grid-template-columns:1fr auto;min-height:0;padding:13px 0;border-right:0;border-bottom:1px solid var(--line)}.home-kpis button:first-child{padding-left:0}.home-kpis button span{grid-column:1}.home-kpis button strong{grid-column:2;grid-row:1/3;margin:0;font-size:27px}.home-kpis button small{grid-column:1}.home-columns{grid-template-columns:1fr;gap:28px}.home-visit{grid-template-columns:76px minmax(0,1fr);gap:8px}.home-visit button{grid-column:2;justify-self:start}.home-invoice{grid-template-columns:1fr auto}.home-invoice button{grid-column:2;grid-row:1/3}.home-footer{flex-wrap:wrap}.home-footer span{width:100%;margin:0}.home-footer>*{flex:1}}
-</style></head><body>
+</style>
+<style>
+.checklist-builder{margin:18px 0 4px;border-top:1px solid var(--line);padding-top:10px}.checklist-builder-head{display:flex;align-items:center;justify-content:space-between;padding:8px 0 10px;color:var(--ink);font-size:15px}.checklist-builder-head span{color:var(--muted);font-size:14px;font-weight:500}.checklist-task{display:grid;grid-template-columns:36px minmax(0,1fr) auto;gap:9px;align-items:center;padding:9px 0;border-bottom:1px solid var(--line)}.checklist-task input[type=checkbox]{width:23px;height:23px;min-height:23px;margin:0;justify-self:center;accent-color:var(--navy)}.checklist-task input[type=text]{min-width:0;min-height:48px;height:auto;margin:0;padding:9px 11px;border-radius:7px;font-size:16px}.checklist-task button{min-height:44px;padding:7px 10px;font-size:14px}.checklist-builder>[data-action=addChecklistTask]{width:100%;margin-top:12px;border-style:dashed}.checklist-builder+.sub{margin-top:12px}@media(max-width:420px){.checklist-task{grid-template-columns:34px minmax(0,1fr) auto;gap:6px}.checklist-task button{padding:6px 8px;font-size:13px}}
+</style>
+</head><body>
 <header><div class="bar"><div class="brand"><svg viewBox="0 0 50 50" aria-hidden="true"><path d="M4 37Q25 30 46 37L43 44Q25 49 7 44Z" fill="#315b94" stroke="#dcb66e" stroke-width="1.2"/><path d="M4 35Q17 34 29 16L36 10Q45 15 40 27L39 42H36L34 28Q28 29 24 38Q17 45 4 39Z" fill="#d4ebff" stroke="#fff"/><path d="M3 39Q18 45 24 38L34 28" fill="none" stroke="#dcb66e" stroke-width="2"/><path fill="#ffe2ad" d="M12 3L14 11L22 13L14 15L12 23L10 15L2 13L10 11Z"/></svg>Glass Slipper Clean</div><button id="account"></button></div><nav aria-label="Planner"></nav></header>
 <main></main><dialog><form></form></dialog><div class="print"></div>
 <script src="pdf-lib.min.js" defer></script>
@@ -185,18 +189,29 @@ function checklistLibrary(){
  const custom=db.customLists||[];
  return heading('Checklist library',button('‹ Home','page','Home'))+'<p class="sub space">Edit any built-in template or create your own. Changes set the starting checklist for future visits and quotes; existing visits keep their saved scope. Add one-time services separately.</p><div class="tools">'+primary('+ Create checklist','newChecklist')+'</div><div class="home-columns space"><section class="home-section"><div class="ey">BUILT-IN TEMPLATES</div>'+Object.entries(templates).map(([name,items])=>'<div class="line row"><div><h3>'+esc(name)+'</h3><p>'+items.length+' tasks · reusable</p></div>'+button('Edit','editBuiltIn',name)+'</div>').join('')+'</section><section class="home-section"><div class="ey">YOUR CHECKLISTS</div>'+(custom.map((t,i)=>'<div class="line"><div class="row"><div><h3>'+esc(t.name)+'</h3><p>'+t.items.length+' tasks</p></div>'+button('Edit','editChecklist',String(i))+button('Delete','deleteChecklist',String(i),'danger')+'</div></div>').join('')||'<p class="empty-state">Create a checklist for a client, property type, or recurring service.</p>')+'</section></div>';
 }
+function checklistTaskRow(value='',index=0,enabled=true){
+ const label=String(value||'');
+ return '<div class="checklist-task"><input type="checkbox" class="checklist-include" '+(enabled?'checked':'')+' aria-label="Include task '+(index+1)+'"><input type="text" class="checklist-task-text" name="task'+index+'" value="'+esc(label)+'" placeholder="Write a task…" aria-label="Checklist task '+(index+1)+'"><button type="button" data-action="removeChecklistTask" aria-label="Remove task '+(index+1)+'">Remove</button></div>';
+}
+function checklistTaskEditor(items){
+ const list=items||[];
+ return '<div class="checklist-builder"><div class="checklist-builder-head"><strong>Checklist items</strong><span>'+list.length+' '+(list.length===1?'task':'tasks')+'</span></div><div id="checklistTasks" data-next-index="'+list.length+'">'+list.map((item,i)=>checklistTaskRow(item,i)).join('')+'</div>'+button('+ Add a task','addChecklistTask')+'<p class="sub">Uncheck an item to leave it out of this saved checklist.</p></div>';
+}
+function checklistItemsFromEditor(){
+ return Array.from($('#checklistTasks')?.querySelectorAll('.checklist-task')||[]).filter(row=>row.querySelector('.checklist-include').checked).map(row=>row.querySelector('.checklist-task-text').value.trim()).filter(Boolean);
+}
 function editChecklist(index){
  const old=index===''?null:db.customLists[Number(index)];
- openForm(old?'Edit saved checklist':'Create a checklist',field('Checklist name','name',old?.name||'')+area('Tasks · one per line','items',(old?.items||[]).join('\n'),'required')+'<p class="sub">These are reusable starting points. Editing a visit checklist will not change this saved template.</p>',old?'Save changes':'Save checklist',d=>{
- const name=d.name.trim(),items=lines(d.items),exists=db.customLists.some((x,i)=>x.name.toLowerCase()===name.toLowerCase()&&i!==Number(index));
- if(!name||!items.length||exists){$('[role=alert]').textContent=exists?'A saved checklist already uses that name.':'Add a name and at least one task.';return}
+ openForm(old?'Edit saved checklist':'Create a checklist',field('Checklist name','name',old?.name||'')+checklistTaskEditor(old?.items||[])+'<p class="sub">This reusable list is a starting point. You can adjust an individual visit without changing the saved template.</p>',old?'Save changes':'Save checklist',d=>{
+ const name=d.name.trim(),items=checklistItemsFromEditor(),exists=db.customLists.some((x,i)=>x.name.toLowerCase()===name.toLowerCase()&&i!==Number(index));
+ if(!name||!items.length||exists){$('[role=alert]').textContent=exists?'A saved checklist already uses that name.':'Add at least one checked task.';return}
  const next={name,items};if(old)db.customLists[Number(index)]=next;else db.customLists.push(next);finish();checklistPage();
  });
 }
 function editBuiltIn(name){
  if(!Object.prototype.hasOwnProperty.call(templates,name))return;
- openForm('Edit '+name,field('Template name','templateName',name,'text','readonly')+area('Tasks · one per line','items',templates[name].join('\n'),'required')+'<p class="sub">This updates the reusable starting list for future visits and quotes. Existing visits keep their saved checklist.</p><div class="tools">'+button('Restore original tasks','restoreBuiltIn',name,'danger')+'</div>','Save checklist',d=>{
-  const items=lines(d.items);if(!items.length){$('[role=alert]').textContent='Add at least one checklist task.';return}
+ openForm('Edit '+name,field('Template name','templateName',name,'text','readonly')+checklistTaskEditor(templates[name])+'<p class="sub">Changes set the default tasks for future visits and quotes. Existing visits keep their saved checklist.</p><div class="tools">'+button('Restore original tasks','restoreBuiltIn',name,'danger')+'</div>','Save checklist',d=>{
+  const items=checklistItemsFromEditor();if(!items.length){$('[role=alert]').textContent='Add at least one checked task.';return}
   templates[name]=items;db.templateOverrides=db.templateOverrides||{};db.templateOverrides[name]=[...items];finish();checklistPage();
  });
 }
@@ -319,6 +334,8 @@ document.addEventListener('click',async e=>{
  case 'editChecklist':return editChecklist(id);
  case 'editBuiltIn':return editBuiltIn(id);
  case 'restoreBuiltIn':if(confirm('Restore the original tasks for '+id+'? This replaces the saved template.')){templates[id]=[...originalTemplates[id]];db.templateOverrides=db.templateOverrides||{};delete db.templateOverrides[id];finish();checklistPage()}return;
+ case 'addChecklistTask':{const list=$('#checklistTasks');if(!list)return;const index=Number(list.dataset.nextIndex||0);list.insertAdjacentHTML('beforeend',checklistTaskRow('',index));list.dataset.nextIndex=String(index+1);list.lastElementChild.querySelector('.checklist-task-text').focus();return}
+ case 'removeChecklistTask':target.closest('.checklist-task')?.remove();return;
  case 'deleteChecklist':if(confirm('Delete this saved checklist? Existing visits will keep their current tasks.')){db.customLists.splice(Number(id),1);finish()}return;
  case 'editVisit':return editVisit(id);
  case 'visit':return showVisit(id);

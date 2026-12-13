@@ -445,7 +445,7 @@ document.addEventListener('click',async e=>{
 bootVault();
 let deferredInstallPrompt=null;
 function updateNetworkStatus(){const el=$('#networkStatus');if(!el)return;const online=navigator.onLine;el.textContent=online?'Online':'Offline · saved locally';el.dataset.state=online?'online':'offline'}
-function updateInstallButton(){const install=$('#installApp');if(!install)return;const standalone=matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;const ios=/iPhone|iPad|iPod/.test(navigator.userAgent)||(/Macintosh/.test(navigator.userAgent)&&navigator.maxTouchPoints>1);install.hidden=standalone||(!deferredInstallPrompt&&!ios)}
+function updateInstallButton(){const install=$('#installApp');if(!install)return;const standalone=matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;install.hidden=standalone;install.textContent='Install app'}
 window.addEventListener('online',updateNetworkStatus);
 window.addEventListener('offline',updateNetworkStatus);
 window.addEventListener('beforeinstallprompt',event=>{event.preventDefault();deferredInstallPrompt=event;updateInstallButton()});

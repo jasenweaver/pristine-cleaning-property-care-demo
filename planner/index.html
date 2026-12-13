@@ -69,7 +69,8 @@ const iso=d=>[d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.ge
 const today=()=>iso(new Date()), date=s=>new Date(s+'T12:00:00'), add=(s,n)=>{const d=date(s);d.setDate(d.getDate()+n);return iso(d)};
 const fmt=(s,options={weekday:'long',month:'short',day:'numeric'})=>date(s).toLocaleDateString('en-US',options);
 const time=s=>new Date('2000-01-01T'+s).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'});
-const blank=()=>({clients:[],visits:[],logs:[],bills:[],tasks:[],customLists:[]});
+const originalTemplates=Object.fromEntries(Object.entries(templates).map(([name,items])=>[name,[...items]]));
+const blank=()=>({clients:[],visits:[],logs:[],bills:[],tasks:[],customLists:[],templateOverrides:{}});
 const checklist='Kitchen counters and sink\nAppliance fronts\nBathroom fixtures and mirrors\nDust surfaces\nVacuum and mop floors\nEmpty wastebaskets';
 function examples(){
  const data=blank();
@@ -105,6 +106,9 @@ async function decode(record,password){
  const data=JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:bytes(record.iv)},k,bytes(record.body))));
  if(!['clients','visits','logs','bills','tasks'].every(k=>Array.isArray(data[k])))throw Error();
  data.customLists=Array.isArray(data.customLists)?data.customLists:[];
+ const overrides=data.templateOverrides&&typeof data.templateOverrides==='object'&&!Array.isArray(data.templateOverrides)?data.templateOverrides:{};
+ data.templateOverrides={};
+ for(const name of Object.keys(originalTemplates)){const tasks=Array.isArray(overrides[name])?overrides[name].map(x=>String(x).trim()).filter(Boolean):originalTemplates[name];templates[name]=[...tasks];if(tasks.join('\n')!==originalTemplates[name].join('\n'))data.templateOverrides[name]=[...tasks]}
  return {data,k};
 }
 let pending=Promise.resolve();
@@ -179,7 +183,7 @@ function editClient(id,thenVisit=false){
 }
 function checklistLibrary(){
  const custom=db.customLists||[];
- return heading('Checklist library',button('‹ Home','page','Home'))+'<p class="sub space">Keep your standard, detailed, move-in, and move-out lists ready. Add a saved list to any visit, then tailor that visit and add one-time services.</p><div class="tools">'+primary('+ Create checklist','newChecklist')+'</div><div class="home-columns space"><section class="home-section"><div class="ey">BUILT-IN LISTS</div>'+Object.entries(templates).map(([name,items])=>'<div class="line"><h3>'+esc(name)+'</h3><p>'+items.length+' tasks · available on every visit</p></div>').join('')+'</section><section class="home-section"><div class="ey">YOUR CHECKLISTS</div>'+(custom.map((t,i)=>'<div class="line"><div class="row"><div><h3>'+esc(t.name)+'</h3><p>'+t.items.length+' tasks</p></div>'+button('Edit','editChecklist',String(i))+button('Delete','deleteChecklist',String(i),'danger')+'</div></div>').join('')||'<p class="empty-state">Create a checklist for a client, property type, or recurring service.</p>')+'</section></div>';
+ return heading('Checklist library',button('‹ Home','page','Home'))+'<p class="sub space">Edit any built-in template or create your own. Changes set the starting checklist for future visits and quotes; existing visits keep their saved scope. Add one-time services separately.</p><div class="tools">'+primary('+ Create checklist','newChecklist')+'</div><div class="home-columns space"><section class="home-section"><div class="ey">BUILT-IN TEMPLATES</div>'+Object.entries(templates).map(([name,items])=>'<div class="line row"><div><h3>'+esc(name)+'</h3><p>'+items.length+' tasks · reusable</p></div>'+button('Edit','editBuiltIn',name)+'</div>').join('')+'</section><section class="home-section"><div class="ey">YOUR CHECKLISTS</div>'+(custom.map((t,i)=>'<div class="line"><div class="row"><div><h3>'+esc(t.name)+'</h3><p>'+t.items.length+' tasks</p></div>'+button('Edit','editChecklist',String(i))+button('Delete','deleteChecklist',String(i),'danger')+'</div></div>').join('')||'<p class="empty-state">Create a checklist for a client, property type, or recurring service.</p>')+'</section></div>';
 }
 function editChecklist(index){
  const old=index===''?null:db.customLists[Number(index)];
@@ -187,6 +191,13 @@ function editChecklist(index){
  const name=d.name.trim(),items=lines(d.items),exists=db.customLists.some((x,i)=>x.name.toLowerCase()===name.toLowerCase()&&i!==Number(index));
  if(!name||!items.length||exists){$('[role=alert]').textContent=exists?'A saved checklist already uses that name.':'Add a name and at least one task.';return}
  const next={name,items};if(old)db.customLists[Number(index)]=next;else db.customLists.push(next);finish();checklistPage();
+ });
+}
+function editBuiltIn(name){
+ if(!Object.prototype.hasOwnProperty.call(templates,name))return;
+ openForm('Edit '+name,field('Template name','templateName',name,'text','readonly')+area('Tasks · one per line','items',templates[name].join('\n'),'required')+'<p class="sub">This updates the reusable starting list for future visits and quotes. Existing visits keep their saved checklist.</p><div class="tools">'+button('Restore original tasks','restoreBuiltIn',name,'danger')+'</div>','Save checklist',d=>{
+  const items=lines(d.items);if(!items.length){$('[role=alert]').textContent='Add at least one checklist task.';return}
+  templates[name]=items;db.templateOverrides=db.templateOverrides||{};db.templateOverrides[name]=[...items];finish();checklistPage();
  });
 }
 function checklistPage(){page='Checklists';render()}
@@ -306,6 +317,8 @@ document.addEventListener('click',async e=>{
  case 'checklists':page='Checklists';render();return;
  case 'newChecklist':return editChecklist('');
  case 'editChecklist':return editChecklist(id);
+ case 'editBuiltIn':return editBuiltIn(id);
+ case 'restoreBuiltIn':if(confirm('Restore the original tasks for '+id+'? This replaces the saved template.')){templates[id]=[...originalTemplates[id]];db.templateOverrides=db.templateOverrides||{};delete db.templateOverrides[id];finish();checklistPage()}return;
  case 'deleteChecklist':if(confirm('Delete this saved checklist? Existing visits will keep their current tasks.')){db.customLists.splice(Number(id),1);finish()}return;
  case 'editVisit':return editVisit(id);
  case 'visit':return showVisit(id);

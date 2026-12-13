@@ -58,7 +58,7 @@ input,textarea,select{background:#fffefa;border-color:#c9c3b8;border-radius:2px}
 <main></main><dialog><form></form></dialog><div class="print"></div>
 <script src="pdf-lib.min.js" defer></script>
 <script src="invoice.js?v=3"></script>
-<script src="finance.js?v=3"></script>
+<script src="finance.js?v=4"></script>
 <script src="vault.js?v=3"></script>
 <script>
 'use strict';
@@ -69,7 +69,7 @@ const iso=d=>[d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.ge
 const today=()=>iso(new Date()), date=s=>new Date(s+'T12:00:00'), add=(s,n)=>{const d=date(s);d.setDate(d.getDate()+n);return iso(d)};
 const fmt=(s,options={weekday:'long',month:'short',day:'numeric'})=>date(s).toLocaleDateString('en-US',options);
 const time=s=>new Date('2000-01-01T'+s).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'});
-const blank=()=>({clients:[],visits:[],logs:[],bills:[],tasks:[]});
+const blank=()=>({clients:[],visits:[],logs:[],bills:[],tasks:[],customLists:[]});
 const checklist='Kitchen counters and sink\nAppliance fronts\nBathroom fixtures and mirrors\nDust surfaces\nVacuum and mop floors\nEmpty wastebaskets';
 function examples(){
  const data=blank();
@@ -103,7 +103,8 @@ async function derive(password,s){
 async function decode(record,password){
  const k=await derive(password,record.salt);
  const data=JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:bytes(record.iv)},k,bytes(record.body))));
- if(!Object.keys(blank()).every(k=>Array.isArray(data[k])))throw Error();
+ if(!['clients','visits','logs','bills','tasks'].every(k=>Array.isArray(data[k])))throw Error();
+ data.customLists=Array.isArray(data.customLists)?data.customLists:[];
  return {data,k};
 }
 let pending=Promise.resolve();
@@ -151,7 +152,7 @@ function home(){
  const dueTotal=open.reduce((n,b)=>n+balance(b),0),overdueTotal=overdue.reduce((n,b)=>n+balance(b),0);
  const next=upcoming.slice(0,4);
  const tasks=db.tasks||[];
- return '<div class="homehead"><div><div class="ey">GLASS SLIPPER CLEAN · PLANNER</div><h1>Home</h1><p>Your workday, client follow-ups, and business at a glance.</p></div><div class="homeactions">'+primary('+ Schedule a visit','newVisit')+button('New client','newClient')+'</div></div>'+
+ return '<div class="homehead"><div><div class="ey">GLASS SLIPPER CLEAN · PLANNER</div><h1>Home</h1><p>Your workday, client follow-ups, and business at a glance.</p></div><div class="homeactions">'+primary('+ Schedule a visit','newVisit')+button('New quote','newQuote')+button('Checklists','checklists')+'</div></div>'+
  '<div class="home-kpis"><button data-action="page" data-id="Calendar"><span>THIS WEEK</span><strong>'+week.length+'</strong><small>scheduled visits</small></button><button data-action="page" data-id="Invoices"><span>OPEN INVOICES</span><strong>'+cash(dueTotal)+'</strong><small>'+open.length+' awaiting payment</small></button><button data-action="page" data-id="Invoices"><span>PAST DUE</span><strong>'+cash(overdueTotal)+'</strong><small>'+overdue.length+' need follow-up</small></button></div>'+
  '<div class="home-columns"><section class="home-section"><div class="section-title"><div><div class="ey">YOUR NEXT VISITS</div><h2>Coming up</h2></div>'+button('Open calendar →','page','Calendar','link')+'</div>'+(next.map(v=>'<div class="home-visit"><time>'+fmt(v.day,{weekday:'short',month:'short',day:'numeric'})+'<b>'+time(v.time)+'</b></time><div><h3>'+esc(client(v.client)?.name||'Client')+'</h3><p>'+esc(v.service)+' · '+v.duration+' min · '+esc(client(v.client)?.address||'')+'</p></div>'+button('Details','visit',v.id)+'</div>').join('')||'<p class="empty-state">Nothing on the schedule yet. Add a visit to start filling your week.</p>')+'</section>'+
  '<aside class="home-side"><section class="home-section"><div class="section-title"><div><div class="ey">NEEDS ATTENTION</div><h2>Invoice follow-up</h2></div>'+button('View all →','page','Invoices','link')+'</div>'+(open.slice(0,3).map(b=>'<div class="home-invoice"><div><strong>'+esc(b.name)+'</strong><p>'+esc(b.number)+' · '+(b.due&&b.due<now?'Past due':'Due '+fmt(b.due,{month:'short',day:'numeric'}))+'</p></div><strong>'+cash(balance(b))+'</strong>'+button('View','bill',b.id)+'</div>').join('')||'<p class="empty-state">All caught up. New invoices will appear here.</p>')+'</section>'+
@@ -176,6 +177,32 @@ function editClient(id,thenVisit=false){
  Object.assign(c,d);if(!id)db.clients.push(c);selected=c.id;page='Clients';finish();if(thenVisit)editVisit('',c.id);
  });
 }
+function checklistLibrary(){
+ const custom=db.customLists||[];
+ return heading('Checklist library',button('‹ Home','page','Home'))+'<p class="sub space">Keep your standard, detailed, move-in, and move-out lists ready. Add a saved list to any visit, then tailor that visit and add one-time services.</p><div class="tools">'+primary('+ Create checklist','newChecklist')+'</div><div class="home-columns space"><section class="home-section"><div class="ey">BUILT-IN LISTS</div>'+Object.entries(templates).map(([name,items])=>'<div class="line"><h3>'+esc(name)+'</h3><p>'+items.length+' tasks · available on every visit</p></div>').join('')+'</section><section class="home-section"><div class="ey">YOUR CHECKLISTS</div>'+(custom.map((t,i)=>'<div class="line"><div class="row"><div><h3>'+esc(t.name)+'</h3><p>'+t.items.length+' tasks</p></div>'+button('Edit','editChecklist',String(i))+button('Delete','deleteChecklist',String(i),'danger')+'</div></div>').join('')||'<p class="empty-state">Create a checklist for a client, property type, or recurring service.</p>')+'</section></div>';
+}
+function editChecklist(index){
+ const old=index===''?null:db.customLists[Number(index)];
+ openForm(old?'Edit saved checklist':'Create a checklist',field('Checklist name','name',old?.name||'')+area('Tasks · one per line','items',(old?.items||[]).join('\n'),'required')+'<p class="sub">These are reusable starting points. Editing a visit checklist will not change this saved template.</p>',old?'Save changes':'Save checklist',d=>{
+ const name=d.name.trim(),items=lines(d.items),exists=db.customLists.some((x,i)=>x.name.toLowerCase()===name.toLowerCase()&&i!==Number(index));
+ if(!name||!items.length||exists){$('[role=alert]').textContent=exists?'A saved checklist already uses that name.':'Add a name and at least one task.';return}
+ const next={name,items};if(old)db.customLists[Number(index)]=next;else db.customLists.push(next);finish();checklistPage();
+ });
+}
+function checklistPage(){page='Checklists';render()}
+function newQuote(){
+ const names=[...Object.keys(templates),...(db.customLists||[]).map(x=>x.name),'Custom checklist'];
+ openForm('Prepare a client quote',field('Prospective client','name','','text','required')+pair(field('Phone','phone','','tel',''),field('Email','email','','email',''))+field('Service address','address')+pair(field('Walkthrough date','day',today(),'date'),field('Walkthrough time','time','10:00','time'))+select('Starting checklist','template',names,'Standard clean')+field('Quoted service','service','Standard clean')+pair(field('Base price ($)','price','','number','required min="0" step=".01"'),field('Quote valid through','valid',add(today(),14),'date','required'))+area('Proposed scope · one task per line','scope',templates['Standard clean'].join('\n'),'required')+'<h3 class="space">Optional itemized add-ons</h3>'+[0,1,2].map(i=>pair(field('Add-on service','item'+i,'','text',''),field('Price ($)','itemPrice'+i,'','number','min="0" step=".01"'))).join('')+area('Proposal notes','notes','Thank you for inviting us to care for your space. This estimate is valid through the date shown above.'),'Create quote',d=>{
+ const items=[{label:d.service.trim()||'Cleaning service',price:Number(d.price)}];
+ for(let i=0;i<3;i++){const label=d['item'+i].trim(),price=d['itemPrice'+i];if(label&&!price){$('[role=alert]').textContent='Enter a price for each add-on, or remove its name.';return}if(label)items.push({label,price:Number(price)})}
+ const template=d.template==='Custom checklist'?lines(d.scope):(templates[d.template]||(db.customLists||[]).find(x=>x.name===d.template)?.items||lines(d.scope));
+ const scope=lines(d.scope);if(!scope.length){$('[role=alert]').textContent='Add at least one scope task.';return}
+ const c={id:uid(),name:d.name.trim(),address:d.address.trim(),phone:d.phone.trim(),email:d.email.trim(),rate:Number(d.price),scope:scope.join('\n'),notes:'Prospective client · '+d.notes.trim()};db.clients.push(c);
+ const v={id:uid(),client:c.id,day:d.day,time:d.time,duration:30,service:d.service.trim()||'Cleaning service',amount:Number(d.price),scope:scope.join('\n'),checked:[],extras:items.slice(1).map(x=>({...x,done:false})),travel:15,hour:false,dayBefore:false,confirm:false,done:false};
+ v.quote={estimate:true,number:'EST-'+v.id.slice(0,8).toUpperCase(),name:c.name,day:v.day,issued:today(),due:d.valid,items,scope:v.scope,payments:[],instructions:d.notes.trim()};db.visits.push(v);selected=c.id;page='Clients';save();modal.close();estimate(v);
+ });
+ const f=form.elements;f.template.onchange=()=>{const name=f.template.value,items=templates[name]||(db.customLists||[]).find(x=>x.name===name)?.items;if(items){f.scope.value=items.join('\n');f.service.value=name==='Custom checklist'?'Custom cleaning':name;f.price.value=db.rates?.[name]??''}};
+}
 function clients(){
  const c=client(selected);
  if(!c)return heading('Clients',button('Service prices','prices')+primary('+ New client','newClient'))+'<div class="panel">'+field('Search clients','search','','search','')+'<div id="list">'+clientRows('')+'</div></div>';
@@ -187,7 +214,7 @@ function editVisit(id,cid){
  if(!db.clients.length)return editClient('',true);
  const v=visit(id)||{id:uid(),client:cid||db.clients[0].id,day,time:'09:00',duration:120,service:'Standard cleaning',travel:15,hour:true,dayBefore:true};
  const c=client(v.client);
- openForm(id?'Edit this visit':'Schedule a visit',select('Client','client',db.clients.map(c=>[c.id,c.name]),v.client)+select('Cleaning checklist','template',[['','Keep current checklist'],'Client checklist',...Object.keys(templates)],'')+field('Service','service',v.service)+pair(field('Date','day',v.day,'date'),field('Start time','time',v.time,'time'))+pair(field('Duration (minutes)','duration',v.duration,'number','required min="5" max="720"'),field('Base price ($)','amount',v.amount??c.rate,'number','required min="0" step=".01"'))+(id?'':pair(select('Repeat','repeat',['Once','Daily','Weekly','Every two weeks','Monthly'],'Once'),field('Total visits if repeating','count',4,'number','min="1" max="52" required')))+area('Visit checklist · one item per line','scope',v.scope??c.scope)+extraSelector(v)+area('Private visit notes','notes',v.notes)+field('Travel time (minutes)','travel',v.travel,'number','required min="0" max="240"')+check('Day-before reminder','dayBefore',v.dayBefore)+check('One-hour reminder','hour',v.hour)+check('Prompt me to confirm with client','confirmClient',v.confirm)+'<p class="sub">Alerts are included in the calendar file. No messages are sent automatically.</p>','Save visit',d=>{
+ openForm(id?'Edit this visit':'Schedule a visit',select('Client','client',db.clients.map(c=>[c.id,c.name]),v.client)+select('Cleaning checklist','template',[['','Keep current checklist'],'Client checklist',...Object.keys(templates),...(db.customLists||[]).map(x=>x.name)],'')+field('Service','service',v.service)+pair(field('Date','day',v.day,'date'),field('Start time','time',v.time,'time'))+pair(field('Duration (minutes)','duration',v.duration,'number','required min="5" max="720"'),field('Base price ($)','amount',v.amount??c.rate,'number','required min="0" step=".01"'))+(id?'':pair(select('Repeat','repeat',['Once','Daily','Weekly','Every two weeks','Monthly'],'Once'),field('Total visits if repeating','count',4,'number','min="1" max="52" required')))+area('Visit checklist · one item per line','scope',v.scope??c.scope)+extraSelector(v)+area('Private visit notes','notes',v.notes)+field('Travel time (minutes)','travel',v.travel,'number','required min="0" max="240"')+check('Day-before reminder','dayBefore',v.dayBefore)+check('One-hour reminder','hour',v.hour)+check('Prompt me to confirm with client','confirmClient',v.confirm)+'<p class="sub">Alerts are included in the calendar file. No messages are sent automatically.</p>','Save visit',d=>{
  if(id&&v.client!==d.client&&(db.bills.some(b=>b.visit===id)||db.logs.some(l=>l.visit===id)||v.quote||v.before||v.after)){$('[role=alert]').textContent='This visit has linked records. Schedule a separate visit for another client.';return}
  const count=d.repeat&&d.repeat!=='Once'?Number(d.count):1;
  const entries=[],series=id?v.series:uid();
@@ -249,7 +276,7 @@ function render(){
  $('#account').textContent=key?'My planner':'Start / Unlock';
  $('nav').innerHTML=['Home','Calendar','Clients','Products','Invoices','Finances'].map(x=>button(x,'page',x,page===x?'active':'')).join('');
  main.innerHTML=(!key?'<p class="notice">Sample planner · Changes are temporary. '+button('Open your own planner','account','','link')+'</p>':'')+
- (page==='Home'?home():page==='Finances'?finance():page==='Clients'?clients():page==='Products'?heading('Product log',primary('+ Log usage','product'))+'<div class="panel"><p>Recorded product cost</p><div class="money">'+cash(db.logs.reduce((a,l)=>a+Number(l.cost),0))+'</div>'+logRows()+'</div>':page==='Invoices'?heading('Invoices')+'<div class="sheet"><div class="ey">Outstanding</div><h2>'+cash(db.bills.reduce((sum,b)=>sum+balance(b),0))+'</h2><p>Received '+cash(db.bills.reduce((sum,b)=>sum+paid(b),0))+'</p></div><div class="panel">'+(db.bills.slice().reverse().map(b=>'<div class="line row"><div><h3>'+esc(b.name)+'</h3><p>'+b.number+' · '+b.day+' · '+(balance(b)?cash(balance(b))+' due':'Paid')+'</p></div>'+button('View invoice','bill',b.id)+'</div>').join('')||'<p>Open a scheduled visit to create an invoice with its checklist.</p>')+'</div>':schedule());
+ (page==='Home'?home():page==='Checklists'?checklistLibrary():page==='Finances'?finance():page==='Clients'?clients():page==='Products'?heading('Product log',primary('+ Log usage','product'))+'<div class="panel"><p>Recorded product cost</p><div class="money">'+cash(db.logs.reduce((a,l)=>a+Number(l.cost),0))+'</div>'+logRows()+'</div>':page==='Invoices'?heading('Invoices')+'<div class="sheet"><div class="ey">Outstanding</div><h2>'+cash(db.bills.reduce((sum,b)=>sum+balance(b),0))+'</h2><p>Received '+cash(db.bills.reduce((sum,b)=>sum+paid(b),0))+'</p></div><div class="panel">'+(db.bills.slice().reverse().map(b=>'<div class="line row"><div><h3>'+esc(b.name)+'</h3><p>'+b.number+' · '+b.day+' · '+(balance(b)?cash(balance(b))+' due':'Paid')+'</p></div>'+button('View invoice','bill',b.id)+'</div>').join('')||'<p>Open a scheduled visit to create an invoice with its checklist.</p>')+'</div>':schedule());
  if($('#search'))$('#search').oninput=e=>$('#list').innerHTML=clientRows(e.target.value);
 }
 $('#account').onclick=account;
@@ -275,6 +302,11 @@ document.addEventListener('click',async e=>{
  case 'newClient':return editClient();
  case 'editClient':return editClient(id);
  case 'newVisit':return editVisit('',id);
+ case 'newQuote':return newQuote();
+ case 'checklists':page='Checklists';render();return;
+ case 'newChecklist':return editChecklist('');
+ case 'editChecklist':return editChecklist(id);
+ case 'deleteChecklist':if(confirm('Delete this saved checklist? Existing visits will keep their current tasks.')){db.customLists.splice(Number(id),1);finish()}return;
  case 'editVisit':return editVisit(id);
  case 'visit':return showVisit(id);
  case 'complete':v.done=!v.done;return finish();

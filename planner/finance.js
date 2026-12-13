@@ -136,12 +136,20 @@ function estimate(v){
  if(items.some(x=>x.price===''))return alert('Set each add-on price in Edit visit first. Enter 0 for included work.');
  const draft={estimate:true,number:'EST-'+v.id.slice(0,8).toUpperCase(),name:client(v.client).name,day:v.day,issued:today(),scope:v.scope,items,payments:[],instructions:'Please confirm the listed work and price before service.'};
  const quote=prior||draft;
- openForm('Service estimate',billHTML(quote)+'<div class="tools">'+button('Download estimate PDF','estimatePDF',v.id)+(prior?button('Refresh from visit','refreshEstimate',v.id):'')+'</div>'+field('Approved by','approvedBy',quote.approvedBy)+field('Approval date','approvalDay',quote.approvalDay||today(),'date')+area('How approval was received','approvalNote',quote.approvalNote,'required')+'<p class="sub">Record the client’s reply after they approve. Refreshing replaces this estimate and clears approval.</p>','Record approval',d=>{
+ openForm('Service estimate',billHTML(quote)+'<div class="tools">'+primary('Share estimate PDF','estimateShare',v.id)+button('Download estimate PDF','estimatePDF',v.id)+(prior?button('Refresh from visit','refreshEstimate',v.id):'')+'</div>'+field('Approved by','approvedBy',quote.approvedBy)+field('Approval date','approvalDay',quote.approvalDay||today(),'date')+area('How approval was received','approvalNote',quote.approvalNote,'required')+'<p class="sub">On iPhone or iPad, Share estimate PDF opens the system share sheet so you can send the itemized quote in Messages or Mail. Record approval after the client replies.</p>','Record approval',d=>{
  v.quote={...quote,...d};finish();showVisit(v.id)
  });
+ const persistQuote=()=>{v.quote=quote;save()};
  form.querySelector('[data-action=estimatePDF]').onclick=async()=>{
- const file=await makePDF(quote);download(file.name,file,file.type);
- if(!prior){v.quote=quote;save()}
+  const file=await makePDF(quote);persistQuote();download(file.name,file,file.type);
+ };
+ form.querySelector('[data-action=estimateShare]').onclick=async()=>{
+  try{
+   const file=await makePDF(quote);persistQuote();
+   if(navigator.canShare?.({files:[file]})){await navigator.share({files:[file],title:'Cleaning estimate '+quote.number,text:'Itemized cleaning estimate for '+quote.name+'.'});return}
+   download(file.name,file,file.type);
+   alert('The estimate PDF was downloaded. Attach it to a message or email to send it to the prospective client.');
+  }catch(error){if(error.name!=='AbortError')alert('Could not prepare the share sheet. Download the estimate PDF and attach it to a message or email.');}
  };
 }
 function financeAction(action,id){

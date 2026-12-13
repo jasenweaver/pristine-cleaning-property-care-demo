@@ -181,8 +181,10 @@ function schedule(){
 }
 function editClient(id,thenVisit=false){
  const c=client(id)||{id:uid(),scope:checklist};
- openForm(id?'Edit client':'New client',field('Client name','name',c.name,'text','required pattern=".*\\S.*"')+field('Address','address',c.address,'text','')+pair(field('Phone','phone',c.phone,'tel',''),field('Email','email',c.email,'email',''))+field('Usual rate ($)','rate',c.rate,'number','required min="0" step=".01"')+area('Private notes · preferences, pets, products','notes',c.notes)+area('Walkthrough checklist · one task per line','scope',c.scope)+ '<p class="sub">New visits use this checklist. Existing visits keep their original scope.</p>','Save client',d=>{
- Object.assign(c,d);if(!id)db.clients.push(c);selected=c.id;page='Clients';finish();if(thenVisit)editVisit('',c.id);
+ openForm(id?'Edit client':'New client',field('Client name','name',c.name,'text','required pattern=".*\\S.*"')+field('Address','address',c.address,'text','')+pair(field('Phone','phone',c.phone,'tel',''),field('Email','email',c.email,'email',''))+field('Usual rate ($)','rate',c.rate,'number','required min="0" step=".01"')+area('Private notes · preferences, pets, products','notes',c.notes)+'<h3 class="space">Default client checklist</h3>'+checklistTaskEditor(lines(c.scope||checklist),'Client checklist','Choose the usual tasks for this client. A scheduled visit can still be customized independently.')+'<p class="sub">New visits start with this list. Changes here do not change existing visits.</p>','Save client',d=>{
+ const scope=checklistItemsFromEditor();if(!scope.length){$('[role=alert]').textContent='Choose at least one task for this client checklist.';return}
+ for(const key of Object.keys(d))if(/^task\d+$/.test(key))delete d[key];
+ Object.assign(c,d,{scope:scope.join('\n')});if(!id)db.clients.push(c);selected=c.id;page='Clients';finish();if(thenVisit)editVisit('',c.id);
  });
 }
 function checklistLibrary(){
@@ -193,9 +195,25 @@ function checklistTaskRow(value='',index=0,enabled=true){
  const label=String(value||'');
  return '<div class="checklist-task"><input type="checkbox" class="checklist-include" '+(enabled?'checked':'')+' aria-label="Include task '+(index+1)+'"><input type="text" class="checklist-task-text" name="task'+index+'" value="'+esc(label)+'" placeholder="Write a task…" aria-label="Checklist task '+(index+1)+'"><button type="button" data-action="removeChecklistTask" aria-label="Remove task '+(index+1)+'">Remove</button></div>';
 }
-function checklistTaskEditor(items){
+function checklistTaskEditor(items,title='Checklist items',helper='Uncheck an item to leave it out of this list.'){
  const list=items||[];
- return '<div class="checklist-builder"><div class="checklist-builder-head"><strong>Checklist items</strong><span>'+list.length+' '+(list.length===1?'task':'tasks')+'</span></div><div id="checklistTasks" data-next-index="'+list.length+'">'+list.map((item,i)=>checklistTaskRow(item,i)).join('')+'</div>'+button('+ Add a task','addChecklistTask')+'<p class="sub">Uncheck an item to leave it out of this saved checklist.</p></div>';
+ return '<div class="checklist-builder" id="checklistEditor"><div class="checklist-builder-head"><strong>'+esc(title)+'</strong><span>'+list.length+' selected</span></div><div id="checklistTasks" data-next-index="'+list.length+'">'+list.map((item,i)=>checklistTaskRow(item,i)).join('')+'</div>'+button('+ Add a task','addChecklistTask')+'<p class="sub">'+esc(helper)+'</p></div>';
+}
+function refreshChecklistCount(){
+ const list=$('#checklistTasks'),count=$('.checklist-builder-head span');if(!list||!count)return;
+ const selected=Array.from(list.querySelectorAll('.checklist-task')).filter(row=>row.querySelector('.checklist-include').checked&&row.querySelector('.checklist-task-text').value.trim()).length;
+ count.textContent=selected+' selected';
+}
+form.addEventListener('input',e=>{if(e.target.matches('.checklist-task-text'))refreshChecklistCount()});
+form.addEventListener('change',e=>{if(e.target.matches('.checklist-include'))refreshChecklistCount()});
+function replaceChecklistEditor(items,title,helper){
+ const editor=$('#checklistEditor');if(editor)editor.outerHTML=checklistTaskEditor(items,title,helper);
+ refreshChecklistCount();
+}
+function checklistTemplateItems(name,clientScope=''){
+ if(name==='Client checklist')return lines(clientScope);
+ if(name==='Custom checklist')return [];
+ return templates[name]||(db.customLists||[]).find(x=>x.name===name)?.items||[];
 }
 function checklistItemsFromEditor(){
  return Array.from($('#checklistTasks')?.querySelectorAll('.checklist-task')||[]).filter(row=>row.querySelector('.checklist-include').checked).map(row=>row.querySelector('.checklist-task-text').value.trim()).filter(Boolean);
@@ -218,16 +236,17 @@ function editBuiltIn(name){
 function checklistPage(){page='Checklists';render()}
 function newQuote(){
  const names=[...Object.keys(templates),...(db.customLists||[]).map(x=>x.name),'Custom checklist'];
- openForm('Prepare a client quote',field('Prospective client','name','','text','required')+pair(field('Phone','phone','','tel',''),field('Email','email','','email',''))+field('Service address','address')+pair(field('Walkthrough date','day',today(),'date'),field('Walkthrough time','time','10:00','time'))+select('Starting checklist','template',names,'Standard clean')+field('Quoted service','service','Standard clean')+pair(field('Base price ($)','price','','number','required min="0" step=".01"'),field('Quote valid through','valid',add(today(),14),'date','required'))+area('Proposed scope · one task per line','scope',templates['Standard clean'].join('\n'),'required')+'<h3 class="space">Optional itemized add-ons</h3>'+extraSelector({extras:[]})+[0,1,2].map(i=>pair(field('Other add-on service','item'+i,'','text',''),field('Price ($)','itemPrice'+i,'','number','min="0" step=".01"'))).join('')+area('Proposal notes','notes','Thank you for inviting us to care for your space. This estimate is valid through the date shown above.'),'Create quote',d=>{
+ openForm('Prepare a client quote',field('Prospective client','name','','text','required')+pair(field('Phone','phone','','tel',''),field('Email','email','','email',''))+field('Service address','address')+pair(field('Walkthrough date','day',today(),'date'),field('Walkthrough time','time','10:00','time'))+select('Starting checklist','template',names,'Standard clean')+field('Quoted service','service','Standard clean')+pair(field('Base price ($)','price','','number','required min="0" step=".01"'),field('Quote valid through','valid',add(today(),14),'date','required'))+checklistTaskEditor(templates['Standard clean'],'Proposed work checklist','Uncheck work not included in the quote. Rename, add, or remove tasks for this proposal.')+'<h3 class="space">Optional itemized add-ons</h3>'+extraSelector({extras:[]})+[0,1,2].map(i=>pair(field('Other add-on service','item'+i,'','text',''),field('Price ($)','itemPrice'+i,'','number','min="0" step=".01"'))).join('')+area('Proposal notes','notes','Thank you for inviting us to care for your space. This estimate is valid through the date shown above.'),'Create quote',d=>{
  const items=[{label:d.service.trim()||'Cleaning service',price:Number(d.price)}];
  for(let i=0;i<extras.length;i++){if(d['add'+i]){const price=d['fee'+i];if(price===''){$('[role=alert]').textContent='Enter a price for each selected add-on, or leave it unchecked.';return}items.push({label:extras[i],price:Number(price)})}}for(let i=0;i<3;i++){const label=d['item'+i].trim(),price=d['itemPrice'+i];if(label&&!price){$('[role=alert]').textContent='Enter a price for each add-on, or remove its name.';return}if(label)items.push({label,price:Number(price)})}
- const template=d.template==='Custom checklist'?lines(d.scope):(templates[d.template]||(db.customLists||[]).find(x=>x.name===d.template)?.items||lines(d.scope));
- const scope=lines(d.scope);if(!scope.length){$('[role=alert]').textContent='Add at least one scope task.';return}
- const c={id:uid(),name:d.name.trim(),address:d.address.trim(),phone:d.phone.trim(),email:d.email.trim(),rate:Number(d.price),scope:scope.join('\n'),notes:'Prospective client · '+d.notes.trim()};db.clients.push(c);
- const v={id:uid(),client:c.id,day:d.day,time:d.time,duration:30,service:d.service.trim()||'Cleaning service',amount:Number(d.price),scope:scope.join('\n'),checked:[],extras:items.slice(1).map(x=>({...x,done:false})),travel:15,hour:false,dayBefore:false,confirm:false,done:false};
+ const scope=checklistItemsFromEditor();if(!scope.length){$('[role=alert]').textContent='Select at least one task for the proposed scope.';return}
+ const scopeText=scope.join('\n');
+ const c={id:uid(),name:d.name.trim(),address:d.address.trim(),phone:d.phone.trim(),email:d.email.trim(),rate:Number(d.price),scope:scopeText,notes:'Prospective client · '+d.notes.trim()};db.clients.push(c);
+ const v={id:uid(),client:c.id,day:d.day,time:d.time,duration:30,service:d.service.trim()||'Cleaning service',amount:Number(d.price),scope:scopeText,tasks:scope.map(text=>({id:uid(),text,done:false})),checked:[],extras:items.slice(1).map(x=>({...x,done:false})),travel:15,hour:false,dayBefore:false,confirm:false,done:false};
  v.quote={estimate:true,number:'EST-'+v.id.slice(0,8).toUpperCase(),name:c.name,day:v.day,issued:today(),due:d.valid,items,scope:v.scope,payments:[],instructions:d.notes.trim()};db.visits.push(v);selected=c.id;page='Clients';save();modal.close();estimate(v);
  });
- const f=form.elements;f.template.onchange=()=>{const name=f.template.value,items=templates[name]||(db.customLists||[]).find(x=>x.name===name)?.items;if(items){f.scope.value=items.join('\n');f.service.value=name==='Custom checklist'?'Custom cleaning':name;f.price.value=db.rates?.[name]??''}};
+ const f=form.elements;
+ f.template.onchange=()=>{const name=f.template.value;replaceChecklistEditor(checklistTemplateItems(name),'Proposed work checklist',name==='Custom checklist'?'Build a custom scope by adding, naming, and selecting the work items.':'Uncheck work not included in the quote. Rename, add, or remove tasks for this proposal.');f.service.value=name==='Custom checklist'?'Custom cleaning':name;f.price.value=db.rates?.[name]??''};
 }
 function clients(){
  const c=client(selected);
@@ -240,15 +259,17 @@ function editVisit(id,cid){
  if(!db.clients.length)return editClient('',true);
  const v=visit(id)||{id:uid(),client:cid||db.clients[0].id,day,time:'09:00',duration:120,service:'Standard cleaning',travel:15,hour:true,dayBefore:true};
  const c=client(v.client);
- openForm(id?'Edit this visit':'Schedule a visit',select('Client','client',db.clients.map(c=>[c.id,c.name]),v.client)+select('Cleaning checklist','template',[['','Keep current checklist'],'Client checklist',...Object.keys(templates),...(db.customLists||[]).map(x=>x.name)],'')+field('Service','service',v.service)+pair(field('Date','day',v.day,'date'),field('Start time','time',v.time,'time'))+pair(field('Duration (minutes)','duration',v.duration,'number','required min="5" max="720"'),field('Base price ($)','amount',v.amount??c.rate,'number','required min="0" step=".01"'))+(id?'':pair(select('Repeat','repeat',['Once','Daily','Weekly','Every two weeks','Monthly'],'Once'),field('Total visits if repeating','count',4,'number','min="1" max="52" required')))+area('Visit checklist · one item per line','scope',v.scope??c.scope)+extraSelector(v)+area('Private visit notes','notes',v.notes)+field('Travel time (minutes)','travel',v.travel,'number','required min="0" max="240"')+check('Day-before reminder','dayBefore',v.dayBefore)+check('One-hour reminder','hour',v.hour)+check('Prompt me to confirm with client','confirmClient',v.confirm)+'<p class="sub">Alerts are included in the calendar file. No messages are sent automatically.</p>','Save visit',d=>{
+ openForm(id?'Edit this visit':'Schedule a visit',select('Client','client',db.clients.map(c=>[c.id,c.name]),v.client)+select('Cleaning checklist','template',[['','Keep current checklist'],'Client checklist',...Object.keys(templates),...(db.customLists||[]).map(x=>x.name)],'')+field('Service','service',v.service)+pair(field('Date','day',v.day,'date'),field('Start time','time',v.time,'time'))+pair(field('Duration (minutes)','duration',v.duration,'number','required min="5" max="720"'),field('Base price ($)','amount',v.amount??c.rate,'number','required min="0" step=".01"'))+(id?'':pair(select('Repeat','repeat',['Once','Daily','Weekly','Every two weeks','Monthly'],'Once'),field('Total visits if repeating','count',4,'number','min="1" max="52" required')))+'<h3 class=\"space\">Visit checklist</h3>'+checklistTaskEditor(lines(v.scope??c.scope),'Visit checklist','Adjust this visit without changing the reusable client or service checklist.')+extraSelector(v)+area('Private visit notes','notes',v.notes)+field('Travel time (minutes)','travel',v.travel,'number','required min="0" max="240"')+check('Day-before reminder','dayBefore',v.dayBefore)+check('One-hour reminder','hour',v.hour)+check('Prompt me to confirm with client','confirmClient',v.confirm)+'<p class="sub">Alerts are included in the calendar file. No messages are sent automatically.</p>','Save visit',d=>{
  if(id&&v.client!==d.client&&(db.bills.some(b=>b.visit===id)||db.logs.some(l=>l.visit===id)||v.quote||v.before||v.after)){$('[role=alert]').textContent='This visit has linked records. Schedule a separate visit for another client.';return}
+ const scope=checklistItemsFromEditor().join('\n');if(!scope){$('[role=alert]').textContent='Select at least one task for this visit.';return}
+ for(const key of Object.keys(d))if(/^task\d+$/.test(key))delete d[key];
  const count=d.repeat&&d.repeat!=='Once'?Number(d.count):1;
  const entries=[],series=id?v.series:uid();
  for(let i=0;i<count;i++){
  let next=add(d.day,i*({Weekly:7,Daily:1,'Every two weeks':14}[d.repeat]||0));
  if(d.repeat==='Monthly'){const base=date(d.day),m=base.getMonth()+i;next=iso(new Date(base.getFullYear(),m,Math.min(base.getDate(),new Date(base.getFullYear(),m+1,0).getDate())))}
- const visitChecklist=d.scope===v.scope?visitTasks(v).map(t=>({...t,id:i?uid():t.id})):lines(d.scope).map(text=>({id:uid(),text,done:false}));
- const item={...v,...d,series,extras:selectedExtras(d,v),tasks:visitChecklist,id:i?uid():v.id,day:next,dayBefore:!!d.dayBefore,hour:!!d.hour,confirm:!!d.confirmClient,checked:visitChecklist.map((t,n)=>t.done?n:-1).filter(n=>n>=0)};
+ const visitChecklist=scope===v.scope?visitTasks(v).map(t=>({...t,id:i?uid():t.id})):lines(scope).map(text=>({id:uid(),text,done:false}));
+ const item={...v,...d,scope,series,extras:selectedExtras(d,v),tasks:visitChecklist,id:i?uid():v.id,day:next,dayBefore:!!d.dayBefore,hour:!!d.hour,confirm:!!d.confirmClient,checked:visitChecklist.map((t,n)=>t.done?n:-1).filter(n=>n>=0)};
  if(minutes(item)+Number(item.duration)>1440){$('[role=alert]').textContent='Choose a visit ending by midnight.';return}
  entries.push(item);
  }
@@ -358,8 +379,8 @@ document.addEventListener('click',async e=>{
  case 'editChecklist':return editChecklist(id);
  case 'editBuiltIn':return editBuiltIn(id);
  case 'restoreBuiltIn':if(confirm('Restore the original tasks for '+id+'? This replaces the saved template.')){templates[id]=[...originalTemplates[id]];db.templateOverrides=db.templateOverrides||{};delete db.templateOverrides[id];finish();checklistPage()}return;
- case 'addChecklistTask':{const list=$('#checklistTasks');if(!list)return;const index=Number(list.dataset.nextIndex||0);list.insertAdjacentHTML('beforeend',checklistTaskRow('',index));list.dataset.nextIndex=String(index+1);list.lastElementChild.querySelector('.checklist-task-text').focus();return}
- case 'removeChecklistTask':target.closest('.checklist-task')?.remove();return;
+ case 'addChecklistTask':{const list=$('#checklistTasks');if(!list)return;const index=Number(list.dataset.nextIndex||0);list.insertAdjacentHTML('beforeend',checklistTaskRow('',index));list.dataset.nextIndex=String(index+1);refreshChecklistCount();list.lastElementChild.querySelector('.checklist-task-text').focus();return}
+ case 'removeChecklistTask':target.closest('.checklist-task')?.remove();refreshChecklistCount();return;
  case 'deleteChecklist':if(confirm('Delete this saved checklist? Existing visits will keep their current tasks.')){db.customLists.splice(Number(id),1);finish()}return;
  case 'editVisit':return editVisit(id);
  case 'visit':return showVisit(id);

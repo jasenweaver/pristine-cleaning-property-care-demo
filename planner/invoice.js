@@ -37,17 +37,16 @@ const visitValue=v=>Number(v.amount)+(v.extras||[]).reduce((sum,x)=>sum+Number(x
 function setupTemplate(){
  const f=form.elements;
  f.template.onchange=()=>{
- const name=f.template.value;
- if(!name)return;
- const c=client(f.client.value);
- f.scope.value=(templates[name]||(db.customLists||[]).find(x=>x.name===name)?.items||lines(c.scope)).join('\n');
- f.service.value=name==='Client checklist'?'Standard clean':name;
- f.amount.value=db.rates?.[name]??c.rate??0;
+  const name=f.template.value;if(!name)return;
+  const c=client(f.client.value);
+  replaceChecklistEditor(checklistTemplateItems(name,c.scope),'Visit checklist','Adjust this visit without changing the reusable client or service checklist.');
+  f.service.value=name==='Client checklist'?'Standard cleaning':name;
+  f.amount.value=db.rates?.[name]??c.rate??0;
  };
  f.client.onchange=()=>{
- const c=client(f.client.value);
- f.scope.value=(templates[f.template.value]||(db.customLists||[]).find(x=>x.name===f.template.value)?.items||lines(c.scope)).join('\n');
- f.amount.value=db.rates?.[f.template.value]??c.rate??0;
+  const c=client(f.client.value),name=f.template.value;
+  replaceChecklistEditor(name?checklistTemplateItems(name,c.scope):lines(c.scope),'Visit checklist','Adjust this visit without changing the reusable client or service checklist.');
+  f.amount.value=db.rates?.[name]??c.rate??0;
  };
 }
 function chargeRow(label='',price=''){

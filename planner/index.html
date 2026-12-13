@@ -8,9 +8,13 @@
 @media(max-width:740px){.grid{display:block}.bar{padding:14px 0}.brand{font-size:21px;gap:6px}.brand svg{width:32px}.bar button{font-size:13px;padding:6px 10px}nav{gap:2px;width:98%}nav button{font-size:13px;padding:6px 4px}main{padding-top:15px}.job{grid-template-columns:69px minmax(0,1fr);gap:8px}.job button{grid-column:2;justify-self:start}.week,.month{gap:3px}.week button,.month button{border-radius:7px}.panel,.sheet{margin-top:13px}.row{gap:8px}form{padding:17px}.tools button{flex:auto}.pair{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:380px){nav button{font-size:12px}.pair{grid-template-columns:1fr}.brand{font-size:18px}.job{grid-template-columns:1fr}.job button{grid-column:1}}
 @media print{body{background:white}body>*:not(.print),dialog[open]{display:none!important}.print{display:block!important}dialog::backdrop{background:none}.bill{padding:20px}.bill .row{break-inside:avoid}}
+.option{display:grid;grid-template-columns:1fr 102px;gap:10px;align-items:center;border-bottom:1px solid #dbe4f0;padding:5px 0}
+.option label{margin:0}.option .check:has(:checked){text-decoration:none;color:#15396a}.charge{border-bottom:1px solid #dbe4f0;padding-bottom:10px;margin-bottom:10px}.charge button{margin-top:6px}.bill img{width:80px;float:right}.bill h2{padding-right:16px}.bill h3{clear:both}button:disabled{opacity:.55}
 </style></head><body>
 <header><div class="bar"><div class="brand"><svg viewBox="0 0 50 50" aria-hidden="true"><path d="M4 35Q17 34 29 16L36 10Q45 15 40 27L39 42H36L34 28Q28 29 24 38Q17 45 4 39Z" fill="#d4ebff" stroke="#fff"/><path d="M3 39Q18 45 24 38L34 28" fill="none" stroke="#dcb66e" stroke-width="2"/><path fill="#ffe2ad" d="M12 3L14 11L22 13L14 15L12 23L10 15L2 13L10 11Z"/></svg>Glass Slipper Clean</div><button id="account"></button></div><nav aria-label="Planner"></nav></header>
 <main></main><dialog><form></form></dialog><div class="print"></div>
+<script src="pdf-lib.min.js" defer></script>
+<script src="invoice.js?v=2"></script>
 <script>
 'use strict';
 const $=s=>document.querySelector(s), main=$('main'), modal=$('dialog'), form=$('form');
@@ -103,7 +107,7 @@ function schedule(){
  const s=add(start,i);
  days+='<button aria-label="'+fmt(s)+'" class="'+(s===day?'active':'')+'" data-action="date" data-id="'+s+'">'+(monthView?'':'<span>'+fmt(s,{weekday:'short'})+'</span>')+'<b>'+date(s).getDate()+'</b><i class="dot '+(db.visits.some(v=>v.day===s)?'':'empty')+'"></i></button>';
  }
- const total=visits.reduce((sum,v)=>sum+Number(v.amount),0);
+ const total=visits.reduce((sum,v)=>sum+visitValue(v),0);
  return heading(page==='Today'?fmt(day):'Calendar',primary('+ New visit','newVisit'))+'<div class="grid"><div><div class="panel"><div class="row">'+button('‹ Prev','shift','-1')+'<strong>'+fmt(day,{month:'long',year:'numeric'})+'</strong>'+button('Next ›','shift','1')+'</div><div class="'+(monthView?'month':'week')+'">'+days+'</div><div class="tools">'+button(monthView?'Show week':'Show month','toggle')+button('Today','date',today())+button('Export day','exportDay')+'</div></div><div class="panel"><div class="row"><h2>'+fmt(day)+'</h2><span class="tag">'+visits.length+' visits</span></div>'+ (visits.map(v=>'<div class="line job"><time>'+time(v.time)+'</time><div><h3>'+esc(client(v.client).name)+'</h3><p>'+esc(v.service)+' · '+v.duration+' min</p><small>'+esc(client(v.client).address)+'</small>'+(v.done?'<br><span class="tag done">Complete</span>':'')+'</div>'+button('Open','visit',v.id)+'</div>').join('')||'<p class="space">No visits scheduled. Add a visit or select another day.</p>')+'</div></div><aside><div class="sheet"><div class="ey">Scheduled value</div><h1>'+cash(total)+'</h1><p>'+visits.filter(v=>v.done).length+' of '+visits.length+' visits complete</p></div><div class="panel"><div class="row"><h2>To remember</h2>'+button('+ Add','task')+'</div>'+db.tasks.map(t=>'<div class="line row">'+button((t.done?'✓ ':'○ ')+t.text,'taskDone',t.id,'link')+button('Remove','removeTask',t.id)+'</div>').join('')+'</div><div class="panel"><h2>Calendar reminders</h2><p class="space">Open a visit to add it to Apple Calendar or Google Calendar. Import the calendar file for alerts. Changes here need a new export.</p></div></aside></div>';
 }
 function editClient(id,thenVisit=false){
@@ -114,7 +118,7 @@ function editClient(id,thenVisit=false){
 }
 function clients(){
  const c=client(selected);
- if(!c)return heading('Clients',primary('+ New client','newClient'))+'<div class="panel">'+field('Search clients','search','','search','')+'<div id="list">'+clientRows('')+'</div></div>';
+ if(!c)return heading('Clients',button('Service prices','prices')+primary('+ New client','newClient'))+'<div class="panel">'+field('Search clients','search','','search','')+'<div id="list">'+clientRows('')+'</div></div>';
  return button('‹ All clients','page','Clients')+'<div class="panel">'+heading(c.name,button('Edit client','editClient',c.id))+'<p>'+esc(c.address)+'</p><div class="tools">'+primary('Schedule visit','newVisit',c.id)+(c.phone?'<a class="btn" href="tel:'+esc(c.phone)+'">Call</a><a class="btn" href="sms:'+esc(c.phone)+'">Text</a>':'')+(c.address?'<a class="btn" href="https://maps.apple.com/?q='+encodeURIComponent(c.address)+'" target="_blank" rel="noopener">Directions</a>':'')+button('Log product','product',c.id)+'</div><div class="grid"><div class="stack space"><h2>Private notes</h2><p class="note">'+esc(c.notes||'Add preferences in Edit client.')+'</p><h2>Walkthrough · '+cash(c.rate)+'</h2><p class="note">'+esc(c.scope)+'</p></div><div class="space"><h2>Visit history &amp; plans</h2>'+db.visits.filter(v=>v.client===c.id).sort((a,b)=>b.day.localeCompare(a.day)).map(v=>'<div class="line">'+button(v.day+' · '+v.service,'visit',v.id,'link')+'<p class="note">'+esc(v.notes)+'</p></div>').join('')+logRows(c.id)+'</div></div></div>';
 }
 function clientRows(query){return db.clients.filter(c=>(c.name+' '+c.address).toLowerCase().includes(query.toLowerCase())).map(c=>'<div class="line row"><div><h3>'+esc(c.name)+'</h3><p>'+esc(c.address)+'</p></div>'+button('View client','client',c.id)+'</div>').join('')||'<p class="space">No matching clients.</p>'}
@@ -123,13 +127,13 @@ function editVisit(id,cid){
  if(!db.clients.length)return editClient('',true);
  const v=visit(id)||{id:uid(),client:cid||db.clients[0].id,day,time:'09:00',duration:120,service:'Standard cleaning',travel:15,hour:true,dayBefore:true};
  const c=client(v.client);
- openForm(id?'Edit this visit':'Schedule a visit',select('Client','client',db.clients.map(c=>[c.id,c.name]),v.client)+field('Service','service',v.service)+pair(field('Date','day',v.day,'date'),field('Start time','time',v.time,'time'))+pair(field('Duration (minutes)','duration',v.duration,'number','required min="5" max="720"'),field('Price ($)','amount',v.amount??c.rate,'number','required min="0" step=".01"'))+(id?'':pair(select('Repeat','repeat',['Once','Daily','Weekly','Every two weeks','Monthly'],'Once'),field('Total visits if repeating','count',4,'number','min="1" max="52" required')))+area('Visit checklist · one item per line','scope',v.scope??c.scope)+area('Private visit notes','notes',v.notes)+field('Travel time (minutes)','travel',v.travel,'number','required min="0" max="240"')+check('Day-before reminder','dayBefore',v.dayBefore)+check('One-hour reminder','hour',v.hour)+check('Prompt me to confirm with client','confirmClient',v.confirm)+'<p class="sub">Alerts are included in the calendar file. No messages are sent automatically.</p>','Save visit',d=>{
+ openForm(id?'Edit this visit':'Schedule a visit',select('Client','client',db.clients.map(c=>[c.id,c.name]),v.client)+select('Cleaning checklist','template',[['','Keep current checklist'],'Client checklist',...Object.keys(templates)],'')+field('Service','service',v.service)+pair(field('Date','day',v.day,'date'),field('Start time','time',v.time,'time'))+pair(field('Duration (minutes)','duration',v.duration,'number','required min="5" max="720"'),field('Base price ($)','amount',v.amount??c.rate,'number','required min="0" step=".01"'))+(id?'':pair(select('Repeat','repeat',['Once','Daily','Weekly','Every two weeks','Monthly'],'Once'),field('Total visits if repeating','count',4,'number','min="1" max="52" required')))+area('Visit checklist · one item per line','scope',v.scope??c.scope)+extraSelector(v)+area('Private visit notes','notes',v.notes)+field('Travel time (minutes)','travel',v.travel,'number','required min="0" max="240"')+check('Day-before reminder','dayBefore',v.dayBefore)+check('One-hour reminder','hour',v.hour)+check('Prompt me to confirm with client','confirmClient',v.confirm)+'<p class="sub">Alerts are included in the calendar file. No messages are sent automatically.</p>','Save visit',d=>{
  const count=d.repeat&&d.repeat!=='Once'?Number(d.count):1;
  const entries=[],series=id?v.series:uid();
  for(let i=0;i<count;i++){
  let next=add(d.day,i*({Weekly:7,Daily:1,'Every two weeks':14}[d.repeat]||0));
  if(d.repeat==='Monthly'){const base=date(d.day),m=base.getMonth()+i;next=iso(new Date(base.getFullYear(),m,Math.min(base.getDate(),new Date(base.getFullYear(),m+1,0).getDate())))}
- const item={...v,...d,series,id:i?uid():v.id,day:next,dayBefore:!!d.dayBefore,hour:!!d.hour,confirm:!!d.confirmClient,checked:d.scope===v.scope?v.checked:[]};
+ const item={...v,...d,series,extras:selectedExtras(d,v),id:i?uid():v.id,day:next,dayBefore:!!d.dayBefore,hour:!!d.hour,confirm:!!d.confirmClient,checked:d.scope===v.scope?v.checked:[]};
  if(minutes(item)+Number(item.duration)>1440){$('[role=alert]').textContent='Choose a visit ending by midnight.';return}
  entries.push(item);
  }
@@ -138,13 +142,13 @@ function editVisit(id,cid){
  if(id)Object.assign(v,entries[0]);else db.visits.push(...entries);
  day=d.day;page='Calendar';finish();showVisit(v.id);
  });
- form.elements.client.onchange=()=>{const c=client(form.elements.client.value);form.elements.scope.value=c.scope;form.elements.amount.value=c.rate};
+ setupTemplate();
 }
 const lines=s=>String(s||'').split('\n').map(x=>x.trim()).filter(Boolean);
 function showVisit(id){
  const v=visit(id),c=client(v.client),bill=db.bills.find(b=>b.visit===id);
- openForm(c.name,'<p>'+fmt(v.day)+' · '+time(v.time)+' · '+v.duration+' min</p><h3 class="space">'+esc(v.service)+' · '+cash(v.amount)+'</h3><p>'+esc(c.address)+'</p><p class="note space">'+esc(c.notes)+'</p><div class="tools">'+button('Edit visit','editVisit',id)+button('Client','client',c.id)+button('Log product','product',c.id)+'</div><div class="sheet"><h3>Apple Calendar</h3><p class="sub">Open the file and add the event. Check its alerts in Calendar. When rescheduling, remove the old calendar event.</p><div class="tools">'+primary('Add to Apple Calendar','ics',id)+(v.series&&db.visits.filter(x=>x.series===v.series).length>1?button('Export recurring visits','series',id):'')+button('Google Calendar','google',id)+'</div></div><h3 class="space">Visit checklist</h3>'+lines(v.scope).map((x,i)=>check(esc(x),'item'+i,v.checked?.includes(i))).join('')+area('Private visit notes','notes',v.notes)+'<div class="tools">'+primary(v.done?'Reopen visit':'Mark complete','complete',id)+button(bill?'View invoice':'Create invoice','invoice',id)+(!bill?button('Cancel visit','cancel',id,'danger'):'')+'</div><p class="sub space">Checklist and notes save as you work.</p>');
- form.oninput=()=>{v.checked=lines(v.scope).map((_,i)=>i).filter(i=>form.elements['item'+i].checked);v.notes=form.elements.notes.value;save()};
+ openForm(c.name,'<p>'+fmt(v.day)+' · '+time(v.time)+' · '+v.duration+' min</p><h3 class="space">'+esc(v.service)+' · '+cash(visitValue(v))+'</h3><p>'+esc(c.address)+'</p><p class="note space">'+esc(c.notes)+'</p><div class="tools">'+button('Edit visit','editVisit',id)+button('Client','client',c.id)+button('Log product','product',c.id)+'</div><div class="sheet"><h3>Apple Calendar</h3><p class="sub">Open the file and add the event. Check its alerts in Calendar. When rescheduling, remove the old calendar event.</p><div class="tools">'+primary('Add to Apple Calendar','ics',id)+(v.series&&db.visits.filter(x=>x.series===v.series).length>1?button('Export recurring visits','series',id):'')+button('Google Calendar','google',id)+'</div></div><h3 class="space">Visit checklist</h3>'+lines(v.scope).map((x,i)=>check(esc(x),'item'+i,v.checked?.includes(i))).join('')+((v.extras||[]).length?'<h3 class="space">Add-ons</h3>'+v.extras.map((x,i)=>check(esc(x.label)+(x.price===''?' · Price pending':' · '+cash(x.price)),'doneExtra'+i,x.done)).join(''):'')+area('Private visit notes','notes',v.notes)+'<div class="tools">'+primary(v.done?'Reopen visit':'Mark complete','complete',id)+button(bill?'View invoice':'Create invoice','invoice',id)+(!bill?button('Cancel visit','cancel',id,'danger'):'')+'</div><p class="sub space">Checklist and notes save as you work.</p>');
+ form.oninput=()=>{v.checked=lines(v.scope).map((_,i)=>i).filter(i=>form.elements['item'+i].checked);v.notes=form.elements.notes.value;(v.extras||[]).forEach((x,i)=>x.done=form.elements['doneExtra'+i].checked);save()};
 }
 const stamp=d=>d.toISOString().replace(/[-:]/g,'').split('.')[0]+'Z';
 function eventTimes(v){const start=new Date(v.day+'T'+v.time);return [stamp(start),stamp(new Date(start.getTime()+Number(v.duration)*60000))]}
@@ -174,25 +178,10 @@ function product(cid,id){
  openForm('Product usage',select('Client','client',db.clients.map(c=>[c.id,c.name]),l.client)+field('Date','day',l.day,'date')+field('Product','product',l.product)+pair(field('Quantity & units','quantity',l.quantity),field('Cost used ($)','cost',l.cost||0,'number','min="0" step=".01" required'))+area('Notes / restock reminder','notes',l.notes),'Save usage',d=>{Object.assign(l,d);if(!id)db.logs.push(l);page='Products';finish()});
 }
 const total=b=>b.items.reduce((sum,item)=>sum+Math.round(item.price*100),0)/100;
-function invoice(id){
- const v=visit(id),existing=db.bills.find(b=>b.visit===id);
- if(existing)return showBill(existing.id);
- const c=client(v.client);
- openForm('Create invoice','<p>'+esc(c.name)+' · '+v.day+'</p>'+field('Base service','service',v.service)+field('Base price ($)','price',v.amount,'number','required min="0" step=".01"')+'<div id="extras"></div>'+button('+ Add item','extra')+area('Client-facing checklist · review before sharing','scope',v.scope)+area('Payment instructions','instructions','Please pay by Zelle or Venmo using the details provided separately.')+'<p class="space">Private notes and product costs stay off the invoice.</p>','Create & review',d=>{
- const items=[{label:d.service,price:Number(d.price)}];
- form.querySelectorAll('#extras .pair').forEach(row=>items.push({label:row.children[0].querySelector('input').value,price:Number(row.children[1].querySelector('input').value)}));
- const b={id:uid(),number:'GSC-'+String(db.bills.length+1).padStart(4,'0'),visit:id,name:c.name,day:v.day,issued:today(),items,scope:d.scope,instructions:d.instructions,payments:[]};
- db.bills.push(b);page='Invoices';finish();showBill(b.id)
- });
-}
 const paid=b=>b.payments.reduce((sum,p)=>sum+Math.round(p.amount*100),0)/100;
 const balance=b=>Math.round((total(b)-paid(b))*100)/100;
 function billHTML(b){
- return '<article class="bill"><h2>Glass Slipper Clean</h2><strong>Invoice '+esc(b.number)+'</strong><p>Issued '+b.issued+' · Visit '+b.day+'</p><h3 class="space">Bill to '+esc(b.name)+'</h3>'+b.items.map(i=>'<div class="row"><span>'+esc(i.label)+'</span><strong>'+cash(i.price)+'</strong></div>').join('')+'<div class="row">Total <b>'+cash(total(b))+'</b></div>'+b.payments.map(p=>'<p>'+esc(p.method)+' · '+p.day+' · '+cash(p.amount)+'</p>').join('')+'<div class="row money">Balance '+cash(balance(b))+'</div><h3 class="space">Agreed checklist</h3><p>'+esc(lines(b.scope).map(x=>'• '+x).join('\n'))+'</p><p class="space">'+esc(b.instructions)+'</p></article>';
-}
-function showBill(id){
- const b=db.bills.find(b=>b.id===id);
- openForm('Invoice details',billHTML(b)+'<div class="tools">'+primary('Print / Save PDF','print',id)+button('Share invoice','share',id)+(balance(b)>0?button('Record payment','payment',id):'')+(b.payments.length?button('Undo last payment','undo',id):'')+'</div>');
+ return '<article class="bill"><img alt="" src="'+logo+'"><h2>Glass Slipper Clean</h2><strong>Invoice '+esc(b.number)+'</strong><p>Issued '+b.issued+' · Visit '+b.day+'</p><h3 class="space">Bill to '+esc(b.name)+'</h3>'+b.items.map(i=>'<div class="row"><span>'+esc(i.label)+'</span><strong>'+cash(i.price)+'</strong></div>').join('')+'<div class="row">Total <b>'+cash(total(b))+'</b></div>'+b.payments.map(p=>'<p>'+esc(p.method)+' · '+p.day+' · '+cash(p.amount)+'</p>').join('')+'<div class="row money">Balance '+cash(balance(b))+'</div><h3 class="space">'+(b.completed?'Work completed':'Agreed checklist')+'</h3><p>'+esc(lines(b.scope).map(x=>'• '+x).join('\n'))+'</p><p class="space">'+esc(balance(b)?b.instructions:'')+'</p></article>';
 }
 function render(){
  form.oninput=null;
@@ -235,10 +224,12 @@ document.addEventListener('click',async e=>{
  case 'product':return product(id);
  case 'editLog':return product('',id);
  case 'invoice':return invoice(id);
- case 'extra':$('#extras').insertAdjacentHTML('beforeend',pair(field('Additional service','extra'),field('Price ($)','extraPrice',0,'number','required min="0" step=".01"')));return;
+ case 'extra':$('#extras').insertAdjacentHTML('beforeend',chargeRow());return;
+ case 'removeCharge':target.closest('.charge').remove();return;
+ case 'prices':return priceBook();
+ case 'editInvoice':return invoice(id,true);
  case 'bill':return showBill(id);
  case 'print':$('.print').innerHTML=billHTML(b);modal.close();window.print();$('.print').innerHTML='';return;
- case 'share':{const text=$('.bill').innerText;try{if(navigator.share)await navigator.share({title:b.number,text});else{await navigator.clipboard.writeText(text);alert('Invoice copied.')}}catch(err){if(err.name!=='AbortError')alert('Use Print / Save PDF to share this invoice.')}return}
  case 'payment':return openForm('Record payment',select('Payment method','method',['Venmo','Zelle','Cash','Check','Other'])+field('Amount received','amount',balance(b),'number','required min=".01" step=".01" max="'+balance(b)+'"')+field('Date paid','day',today(),'date'),'Record payment',d=>{b.payments.push(d);finish();showBill(id)});
  case 'undo':if(confirm('Remove the last payment record?')){b.payments.pop();finish();showBill(id)}return;
  }

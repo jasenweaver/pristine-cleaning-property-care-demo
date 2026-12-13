@@ -24,6 +24,9 @@ jobs:
           cat styles.css >> site/styles.css
           cp index.html workplace.jpg favicon.svg site/
           cp -R planner site/
+          npm install --prefix /tmp/glass-pdf --ignore-scripts --no-audit --no-fund pdf-lib@1.17.1
+          cp /tmp/glass-pdf/node_modules/pdf-lib/dist/pdf-lib.min.js site/planner/
+          cp /tmp/glass-pdf/node_modules/pdf-lib/LICENSE.md site/planner/pdf-lib-LICENSE.md
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v4
         with:

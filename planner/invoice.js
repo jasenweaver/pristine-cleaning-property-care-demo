@@ -60,13 +60,13 @@ function invoice(id,edit=false){
  const done=lines(v.scope).filter((_,i)=>v.checked?.includes(i));
  const included=existing?existing.items.slice(1):(v.extras||[]).filter(x=>x.done);
  const scope=existing?existing.scope:done.join('\n');
- openForm(existing?'Edit invoice':'Create invoice','<p class="space">'+esc(existing?.name??c.name)+' · '+v.day+'</p>'+field('Base service','service',existing?.items[0].label??v.service)+field('Base price ($)','price',existing?.items[0].price??v.amount,'number','required min="0" step=".01"')+'<div id="extras">'+included.map(x=>chargeRow(x.label,x.price)).join('')+'</div>'+button('+ Add item','extra')+'<p class="space sub">'+(existing?'Review the saved details before reissuing.':'Only checked tasks and completed add-ons are copied. Review before sharing.')+'</p>'+area('Work completed · one task per line','scope',scope)+area('Payment instructions','instructions',existing?.instructions??'Please pay by Zelle or Venmo using the details provided separately.')+'<p class="space">Private notes and product costs stay off the invoice.</p>','Save & review',d=>{
+ openForm(existing?'Edit invoice':'Create invoice','<p class="space">'+esc(existing?.name??c.name)+' · '+v.day+'</p>'+field('Payment due','due',existing?.due||add(existing?.issued||today(),30),'date')+field('Base service','service',existing?.items[0].label??v.service)+field('Base price ($)','price',existing?.items[0].price??v.amount,'number','required min="0" step=".01"')+'<div id="extras">'+included.map(x=>chargeRow(x.label,x.price)).join('')+'</div>'+button('+ Add item','extra')+'<p class="space sub">'+(existing?'Review the saved details before reissuing.':'Only checked tasks and completed add-ons are copied. Review before sharing.')+'</p>'+area('Work completed · one task per line','scope',scope)+area('Payment instructions','instructions',existing?.instructions??(db.paymentSettings?.venmo||db.paymentSettings?.zelle?'Please include the invoice number with your payment.':'Please pay by Zelle or Venmo using the details provided separately.'))+'<p class="space">Private notes and product costs stay off the invoice.</p>','Save & review',d=>{
  const items=[{label:d.service,price:Number(d.price)}];
  form.querySelectorAll('#extras .pair').forEach(row=>items.push({label:row.querySelector('[name=extra]').value,price:Number(row.querySelector('[name=extraPrice]').value)}));
  if(!d.scope.trim()&&!confirm('This invoice has no task breakdown. Continue with service lines only?'))return;
  const b=existing||{id:uid(),number:'GSC-'+String(db.bills.length+1).padStart(4,'0'),visit:id,name:c.name,day:v.day,issued:today(),payments:[]};
  if(total({items})<paid(b)){$('[role=alert]').textContent='The total cannot be lower than payments recorded.';return}
- Object.assign(b,{items,scope:d.scope,instructions:d.instructions,completed:true});
+ Object.assign(b,{due:d.due,payment:existing?.payment??{...db.paymentSettings},items,scope:d.scope,instructions:d.instructions,completed:true});
  if(!existing)db.bills.push(b);
  page='Invoices';finish();showBill(b.id);
  });
@@ -92,7 +92,7 @@ async function makePDF(b){
  p.drawImage(mark,{x:43,y:684,width:82,height:76});
  write('Glass Slipper Clean',136,722,26,serif);
  write('RESIDENTIAL CLEANING   /   HOUSEHOLD MANAGEMENT',137,703,8,bold,blue);
- write('INVOICE',566,727,17,bold,navy,true);
+ write(b.estimate?'ESTIMATE':'INVOICE',566,727,17,bold,navy,true);
  write(b.number,566,705,11,regular,blue,true);
  rule(675,gold,1.2);
  y=647;
@@ -142,7 +142,16 @@ async function makePDF(b){
  for(const payment of b.payments){room(66);write(payment.method+' · '+dateText(payment.day),340,y,10,regular,gray);write('-'+cash(payment.amount),555,y,10,regular,gray,true);y-=18}
  room(56);y-=15;
  p.drawRectangle({x:46,y:y-13,width:520,height:39,color:ice});
- write(balance(b)?'BALANCE DUE':'PAID IN FULL',58,y,11,bold);write(cash(balance(b)),554,y,16,bold,navy,true);y-=40;
+ write(b.estimate?'ESTIMATED TOTAL':balance(b)?'BALANCE DUE':'PAID IN FULL',58,y,11,bold);write(cash(balance(b)),554,y,16,bold,navy,true);y-=40;
+ if(balance(b)&&b.due){room(22);write('Due '+dateText(b.due),46,y,11,bold);y-=18}
+ if(balance(b)&&b.payment?.venmo){
+ const label='Pay with Venmo  @'+b.payment.venmo;
+ room(20);write(label,46,y,10,bold,blue);
+ const {PDFName,PDFString}=PDFLib;
+ const link=doc.context.register(doc.context.obj({Type:'Annot',Subtype:'Link',Rect:[46,y-3,46+width(label,bold,10),y+12],Border:[0,0,0],A:{Type:'Action',S:'URI',URI:PDFString.of('https://venmo.com/'+encodeURIComponent(b.payment.venmo))}}));
+ p.node.set(PDFName.of('Annots'),doc.context.obj([link]));y-=18;
+ }
+ if(balance(b)&&b.payment?.zelle){for(const row of wrap('Zelle  '+b.payment.zelle,510,10,bold)){room(20);write(row,46,y,10,bold,blue);y-=18}}
  if(balance(b)&&b.instructions){for(const row of wrap(b.instructions,515,10,regular)){room(15);write(row,46,y,10,regular,gray);y-=14}}
  const pages=doc.getPages();
  pages.forEach((page,i)=>{p=page;rule(52,gold);write('Thank you for choosing Glass Slipper Clean.',46,30,11,serif);write((i+1)+' / '+pages.length,566,30,9,regular,gray,true)});

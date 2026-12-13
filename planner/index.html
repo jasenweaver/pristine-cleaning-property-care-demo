@@ -10,11 +10,15 @@
 @media print{body{background:white}body>*:not(.print),dialog[open]{display:none!important}.print{display:block!important}dialog::backdrop{background:none}.bill{padding:20px}.bill .row{break-inside:avoid}}
 .option{display:grid;grid-template-columns:1fr 102px;gap:10px;align-items:center;border-bottom:1px solid #dbe4f0;padding:5px 0}
 .option label{margin:0}.option .check:has(:checked){text-decoration:none;color:#15396a}.charge{border-bottom:1px solid #dbe4f0;padding-bottom:10px;margin-bottom:10px}.charge button{margin-top:6px}.bill img{width:80px;float:right}.bill h2{padding-right:16px}.bill h3{clear:both}button:disabled{opacity:.55}
+.metrics{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:25px 0}.metrics b{font-size:clamp(20px,3vw,34px);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}.meter{height:6px;background:#edf3fc}.meter i{display:block;background:#4574a9;height:100%}.receiptPhoto{max-width:100%;max-height:330px;display:block;margin-top:16px}.panel .link{display:flex;overflow-wrap:anywhere}.panel .row strong{overflow-wrap:anywhere}
+@media(max-width:660px){nav{display:grid;grid-template-columns:repeat(3,1fr)}nav button{font-size:14px}.metrics{grid-template-columns:1fr;gap:5px}.metrics div{display:flex;align-items:center;justify-content:space-between}.metrics b{font-size:21px}.sheet h2{font-size:21px}}
 </style></head><body>
 <header><div class="bar"><div class="brand"><svg viewBox="0 0 50 50" aria-hidden="true"><path d="M4 35Q17 34 29 16L36 10Q45 15 40 27L39 42H36L34 28Q28 29 24 38Q17 45 4 39Z" fill="#d4ebff" stroke="#fff"/><path d="M3 39Q18 45 24 38L34 28" fill="none" stroke="#dcb66e" stroke-width="2"/><path fill="#ffe2ad" d="M12 3L14 11L22 13L14 15L12 23L10 15L2 13L10 11Z"/></svg>Glass Slipper Clean</div><button id="account"></button></div><nav aria-label="Planner"></nav></header>
 <main></main><dialog><form></form></dialog><div class="print"></div>
 <script src="pdf-lib.min.js" defer></script>
-<script src="invoice.js?v=2"></script>
+<script src="invoice.js?v=3"></script>
+<script src="finance.js?v=3"></script>
+<script src="vault.js?v=3"></script>
 <script>
 'use strict';
 const $=s=>document.querySelector(s), main=$('main'), modal=$('dialog'), form=$('form');
@@ -33,11 +37,23 @@ function examples(){
  data.clients.push(client);
  data.visits.push({id:uid(),client:client.id,day:today(),time:['08:30','12:30','16:00'][i],duration:[150,180,30][i],service:['Weekly clean','Deep clean','Walkthrough'][i],amount:client.rate,scope:checklist,checked:[],travel:20,hour:true,dayBefore:true,confirm:true});
  });
+ const previous={...data.visits[0],id:uid(),day:add(today(),-1),done:true,actual:140,checked:[0,1,2,3,4,5]};
+ data.visits.push(previous);
+ data.bills.push({id:uid(),number:'GSC-0001',visit:previous.id,name:data.clients[0].name,day:previous.day,issued:previous.day,due:add(previous.day,30),items:[{label:'Weekly clean',price:145}],scope:checklist,completed:true,payments:[{day:today(),method:'Venmo',amount:100}],instructions:'Please reference the invoice number.'});
+ data.expenses=[{id:uid(),vendor:'Sample supply shop',category:'Cleaning supplies',amount:18.50,day:today(),visit:'general'}];
+ data.logs.push({id:uid(),client:previous.client,visit:previous.id,day:previous.day,product:'Floor cleaner',cost:2.50,quantity:'4 oz'});
+ data.trips=[{id:uid(),day:today(),route:'Gruene to New Braunfels',purpose:'Client visit',miles:5.8}];
  data.tasks=[{id:uid(),text:'Pick up unscented floor cleaner'}];return data;
 }
 let db=examples(),page='Today',day=today(),key=null,salt='',revision='',selected='',monthView=false;
 const client=id=>db.clients.find(c=>c.id===id),visit=id=>db.visits.find(v=>v.id===id);
-const encoder=new TextEncoder(),b64=a=>btoa(Array.from(new Uint8Array(a),v=>String.fromCharCode(v)).join('')),bytes=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+function b64(buffer){
+ const array=new Uint8Array(buffer);
+ let binary='';
+ for(let i=0;i<array.length;i+=16384)binary+=String.fromCharCode(...array.subarray(i,i+16384));
+ return btoa(binary);
+}
+const encoder=new TextEncoder(),bytes=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
 const storageName='glassSlipper.planner.v1';
 async function derive(password,s){
  const raw=await crypto.subtle.importKey('raw',encoder.encode(password),'PBKDF2',false,['deriveKey']);
@@ -50,17 +66,6 @@ async function decode(record,password){
  return {data,k};
 }
 let pending=Promise.resolve();
-function save(){
- if(!key)return;
- const snapshot=JSON.stringify(db),k=key,s=salt;
- pending=pending.then(async()=>{
- const iv=crypto.getRandomValues(new Uint8Array(12));
- const body=await crypto.subtle.encrypt({name:'AES-GCM',iv},k,encoder.encode(snapshot));
- if((localStorage.getItem(storageName)||'')!==revision)throw Error();
- const next=JSON.stringify({iv:b64(iv),salt:s,body:b64(body)});
- localStorage.setItem(storageName,next);revision=next;
- }).catch(()=>alert('Could not save. Check storage or another open planner tab. Keep this page open until resolved.'));
-}
 function finish(){save();modal.close();render()}
 function download(name,content,type){
  const url=URL.createObjectURL(new Blob([content],{type}));const a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),30000);
@@ -80,7 +85,7 @@ function openForm(title,body,submit,handler){
 }
 function account(){
  if(key)return openForm('My planner','<p class="space">Saved in this browser only. Download an encrypted backup regularly, especially before switching devices or clearing browser data.</p><div class="tools">'+primary('Download backup','backup')+button('Lock planner','lock')+'</div>');
- const existing=localStorage.getItem(storageName);
+ const existing=stored;
  openForm(existing?'Unlock planner':'Start my planner','<p class="space">Your planner is encrypted on this device. Keep your passphrase and backup safe. There is no password reset or cloud copy.</p>'+field('Passphrase','pass','','password','required minlength="10" autocomplete="'+(existing?'current-password':'new-password')+'"')+(existing?'':field('Repeat passphrase','repeat','','password','required minlength="10"')+'<p class="sub">Use at least 10 characters. Your planner starts empty.</p>')+'<div class="tools">'+button('Restore backup','restore')+button('Try sample planner','sample')+'</div>',existing?'Unlock':'Create planner',async d=>{
  try{
  if(!existing&&d.pass!==d.repeat)throw Error();
@@ -93,8 +98,8 @@ function account(){
 function restore(){
  openForm('Restore encrypted backup',field('Backup file','file','','file','required accept=".json"')+field('Backup passphrase','pass','','password')+'<p class="space">Restoring replaces the planner saved in this browser.</p>','Restore',async d=>{
  try{const raw=await d.file.text(),record=JSON.parse(raw),result=await decode(record,d.pass);
- if(localStorage.getItem(storageName)&&!confirm('Replace this device’s current planner with this backup?'))return;
- localStorage.setItem(storageName,raw);revision=raw;key=result.k;db=result.data;salt=record.salt;page='Today';finish()
+ if(stored&&!confirm('Replace this device’s current planner with this backup?'))return;
+ await writeVault(raw,stored);revision=raw;key=result.k;db=result.data;salt=record.salt;page='Today';finish()
  }catch{$('[role=alert]').textContent='Check the backup file and passphrase.'}
  });
 }
@@ -128,6 +133,7 @@ function editVisit(id,cid){
  const v=visit(id)||{id:uid(),client:cid||db.clients[0].id,day,time:'09:00',duration:120,service:'Standard cleaning',travel:15,hour:true,dayBefore:true};
  const c=client(v.client);
  openForm(id?'Edit this visit':'Schedule a visit',select('Client','client',db.clients.map(c=>[c.id,c.name]),v.client)+select('Cleaning checklist','template',[['','Keep current checklist'],'Client checklist',...Object.keys(templates)],'')+field('Service','service',v.service)+pair(field('Date','day',v.day,'date'),field('Start time','time',v.time,'time'))+pair(field('Duration (minutes)','duration',v.duration,'number','required min="5" max="720"'),field('Base price ($)','amount',v.amount??c.rate,'number','required min="0" step=".01"'))+(id?'':pair(select('Repeat','repeat',['Once','Daily','Weekly','Every two weeks','Monthly'],'Once'),field('Total visits if repeating','count',4,'number','min="1" max="52" required')))+area('Visit checklist · one item per line','scope',v.scope??c.scope)+extraSelector(v)+area('Private visit notes','notes',v.notes)+field('Travel time (minutes)','travel',v.travel,'number','required min="0" max="240"')+check('Day-before reminder','dayBefore',v.dayBefore)+check('One-hour reminder','hour',v.hour)+check('Prompt me to confirm with client','confirmClient',v.confirm)+'<p class="sub">Alerts are included in the calendar file. No messages are sent automatically.</p>','Save visit',d=>{
+ if(id&&v.client!==d.client&&(db.bills.some(b=>b.visit===id)||db.logs.some(l=>l.visit===id)||v.quote||v.before||v.after)){$('[role=alert]').textContent='This visit has linked records. Schedule a separate visit for another client.';return}
  const count=d.repeat&&d.repeat!=='Once'?Number(d.count):1;
  const entries=[],series=id?v.series:uid();
  for(let i=0;i<count;i++){
@@ -147,7 +153,7 @@ function editVisit(id,cid){
 const lines=s=>String(s||'').split('\n').map(x=>x.trim()).filter(Boolean);
 function showVisit(id){
  const v=visit(id),c=client(v.client),bill=db.bills.find(b=>b.visit===id);
- openForm(c.name,'<p>'+fmt(v.day)+' · '+time(v.time)+' · '+v.duration+' min</p><h3 class="space">'+esc(v.service)+' · '+cash(visitValue(v))+'</h3><p>'+esc(c.address)+'</p><p class="note space">'+esc(c.notes)+'</p><div class="tools">'+button('Edit visit','editVisit',id)+button('Client','client',c.id)+button('Log product','product',c.id)+'</div><div class="sheet"><h3>Apple Calendar</h3><p class="sub">Open the file and add the event. Check its alerts in Calendar. When rescheduling, remove the old calendar event.</p><div class="tools">'+primary('Add to Apple Calendar','ics',id)+(v.series&&db.visits.filter(x=>x.series===v.series).length>1?button('Export recurring visits','series',id):'')+button('Google Calendar','google',id)+'</div></div><h3 class="space">Visit checklist</h3>'+lines(v.scope).map((x,i)=>check(esc(x),'item'+i,v.checked?.includes(i))).join('')+((v.extras||[]).length?'<h3 class="space">Add-ons</h3>'+v.extras.map((x,i)=>check(esc(x.label)+(x.price===''?' · Price pending':' · '+cash(x.price)),'doneExtra'+i,x.done)).join(''):'')+area('Private visit notes','notes',v.notes)+'<div class="tools">'+primary(v.done?'Reopen visit':'Mark complete','complete',id)+button(bill?'View invoice':'Create invoice','invoice',id)+(!bill?button('Cancel visit','cancel',id,'danger'):'')+'</div><p class="sub space">Checklist and notes save as you work.</p>');
+ openForm(c.name,'<p>'+fmt(v.day)+' · '+time(v.time)+' · '+v.duration+' min</p><h3 class="space">'+esc(v.service)+' · '+cash(visitValue(v))+'</h3><p>'+esc(c.address)+'</p><p class="note space">'+esc(c.notes)+'</p><div class="tools">'+button('Edit visit','editVisit',id)+button('Client','client',c.id)+button('Log product','visitProduct',id)+button('Time & photos','visitDetails',id)+button(v.quote?.approvedBy?'Approved estimate':'Estimate','estimate',id)+'</div><div class="sheet"><h3>Apple Calendar</h3><p class="sub">Open the file and add the event. Check its alerts in Calendar. When rescheduling, remove the old calendar event.</p><div class="tools">'+primary('Add to Apple Calendar','ics',id)+(v.series&&db.visits.filter(x=>x.series===v.series).length>1?button('Export recurring visits','series',id):'')+button('Google Calendar','google',id)+'</div></div><h3 class="space">Visit checklist</h3>'+lines(v.scope).map((x,i)=>check(esc(x),'item'+i,v.checked?.includes(i))).join('')+((v.extras||[]).length?'<h3 class="space">Add-ons</h3>'+v.extras.map((x,i)=>check(esc(x.label)+(x.price===''?' · Price pending':' · '+cash(x.price)),'doneExtra'+i,x.done)).join(''):'')+area('Private visit notes','notes',v.notes)+'<div class="tools">'+primary(v.done?'Reopen visit':'Mark complete','complete',id)+button(bill?'View invoice':'Create invoice','invoice',id)+(!bill?button('Cancel visit','cancel',id,'danger'):'')+'</div><p class="sub space">Checklist and notes save as you work.</p>');
  form.oninput=()=>{v.checked=lines(v.scope).map((_,i)=>i).filter(i=>form.elements['item'+i].checked);v.notes=form.elements.notes.value;(v.extras||[]).forEach((x,i)=>x.done=form.elements['doneExtra'+i].checked);save()};
 }
 const stamp=d=>d.toISOString().replace(/[-:]/g,'').split('.')[0]+'Z';
@@ -172,36 +178,37 @@ function calendar(items){
 function logRows(cid){
  return db.logs.filter(l=>!cid||l.client===cid).sort((a,b)=>b.day.localeCompare(a.day)).map(l=>'<div class="line"><div class="row"><strong>'+esc(l.product)+'</strong>'+cash(l.cost)+'</div><p>'+esc(l.day)+' · '+esc(client(l.client).name)+' · '+esc(l.quantity)+'</p><p class="note">'+esc(l.notes)+'</p>'+button('Edit log','editLog',l.id,'link')+'</div>').join('');
 }
-function product(cid,id){
+function product(cid,id,related){
  if(!db.clients.length)return alert('Create a client first.');
  const l=db.logs.find(x=>x.id===id)||{id:uid(),day:today(),client:cid};
- openForm('Product usage',select('Client','client',db.clients.map(c=>[c.id,c.name]),l.client)+field('Date','day',l.day,'date')+field('Product','product',l.product)+pair(field('Quantity & units','quantity',l.quantity),field('Cost used ($)','cost',l.cost||0,'number','min="0" step=".01" required'))+area('Notes / restock reminder','notes',l.notes),'Save usage',d=>{Object.assign(l,d);if(!id)db.logs.push(l);page='Products';finish()});
+ openForm('Product usage',select('Client','client',db.clients.map(c=>[c.id,c.name]),l.client)+chooseVisit(related||l.visit)+field('Date','day',visit(related)?.day||l.day,'date')+field('Product','product',l.product)+pair(field('Quantity & units','quantity',l.quantity),field('Cost used ($)','cost',l.cost||0,'number','min="0" step=".01" required'))+area('Notes / restock reminder','notes',l.notes),'Save usage',d=>{const linked=visit(d.related);if(linked&&linked.client!==d.client){$('[role=alert]').textContent='Choose a visit for this client.';return}Object.assign(l,d,{visit:d.related});if(!id)db.logs.push(l);page='Products';finish()});
 }
 const total=b=>b.items.reduce((sum,item)=>sum+Math.round(item.price*100),0)/100;
 const paid=b=>b.payments.reduce((sum,p)=>sum+Math.round(p.amount*100),0)/100;
 const balance=b=>Math.round((total(b)-paid(b))*100)/100;
 function billHTML(b){
- return '<article class="bill"><img alt="" src="'+logo+'"><h2>Glass Slipper Clean</h2><strong>Invoice '+esc(b.number)+'</strong><p>Issued '+b.issued+' · Visit '+b.day+'</p><h3 class="space">Bill to '+esc(b.name)+'</h3>'+b.items.map(i=>'<div class="row"><span>'+esc(i.label)+'</span><strong>'+cash(i.price)+'</strong></div>').join('')+'<div class="row">Total <b>'+cash(total(b))+'</b></div>'+b.payments.map(p=>'<p>'+esc(p.method)+' · '+p.day+' · '+cash(p.amount)+'</p>').join('')+'<div class="row money">Balance '+cash(balance(b))+'</div><h3 class="space">'+(b.completed?'Work completed':'Agreed checklist')+'</h3><p>'+esc(lines(b.scope).map(x=>'• '+x).join('\n'))+'</p><p class="space">'+esc(balance(b)?b.instructions:'')+'</p></article>';
+ return '<article class="bill"><img alt="" src="'+logo+'"><h2>Glass Slipper Clean</h2><strong>'+(b.estimate?'Estimate ':'Invoice ')+esc(b.number)+'</strong><p>Issued '+b.issued+' · Visit '+b.day+(b.due?' · Due '+esc(b.due):'')+'</p><h3 class="space">Bill to '+esc(b.name)+'</h3>'+b.items.map(i=>'<div class="row"><span>'+esc(i.label)+'</span><strong>'+cash(i.price)+'</strong></div>').join('')+'<div class="row">Total <b>'+cash(total(b))+'</b></div>'+b.payments.map(p=>'<p>'+esc(p.method)+' · '+p.day+' · '+cash(p.amount)+'</p>').join('')+'<div class="row money">'+(b.estimate?'Estimate ':'Balance ')+cash(balance(b))+'</div><h3 class="space">'+(b.completed?'Work completed':'Agreed checklist')+'</h3><p>'+esc(lines(b.scope).map(x=>'• '+x).join('\n'))+'</p><p class="space">'+esc(balance(b)?b.instructions:'')+'</p>'+(balance(b)?paymentHTML(b):'')+'</article>';
 }
 function render(){
  form.oninput=null;
  $('#account').textContent=key?'My planner':'Start / Unlock';
- $('nav').innerHTML=['Today','Calendar','Clients','Products','Invoices'].map(x=>button(x,'page',x,page===x?'active':'')).join('');
+ $('nav').innerHTML=['Today','Calendar','Clients','Products','Invoices','Finances'].map(x=>button(x,'page',x,page===x?'active':'')).join('');
  main.innerHTML=(!key?'<p class="notice">Sample planner · Changes are temporary. '+button('Open your own planner','account','','link')+'</p>':'')+
- (page==='Clients'?clients():page==='Products'?heading('Product log',primary('+ Log usage','product'))+'<div class="panel"><p>Recorded product cost</p><div class="money">'+cash(db.logs.reduce((a,l)=>a+Number(l.cost),0))+'</div>'+logRows()+'</div>':page==='Invoices'?heading('Invoices')+'<div class="sheet"><div class="ey">Outstanding</div><h2>'+cash(db.bills.reduce((sum,b)=>sum+balance(b),0))+'</h2><p>Received '+cash(db.bills.reduce((sum,b)=>sum+paid(b),0))+'</p></div><div class="panel">'+(db.bills.slice().reverse().map(b=>'<div class="line row"><div><h3>'+esc(b.name)+'</h3><p>'+b.number+' · '+b.day+' · '+(balance(b)?cash(balance(b))+' due':'Paid')+'</p></div>'+button('View invoice','bill',b.id)+'</div>').join('')||'<p>Open a scheduled visit to create an invoice with its checklist.</p>')+'</div>':schedule());
+ (page==='Finances'?finance():page==='Clients'?clients():page==='Products'?heading('Product log',primary('+ Log usage','product'))+'<div class="panel"><p>Recorded product cost</p><div class="money">'+cash(db.logs.reduce((a,l)=>a+Number(l.cost),0))+'</div>'+logRows()+'</div>':page==='Invoices'?heading('Invoices')+'<div class="sheet"><div class="ey">Outstanding</div><h2>'+cash(db.bills.reduce((sum,b)=>sum+balance(b),0))+'</h2><p>Received '+cash(db.bills.reduce((sum,b)=>sum+paid(b),0))+'</p></div><div class="panel">'+(db.bills.slice().reverse().map(b=>'<div class="line row"><div><h3>'+esc(b.name)+'</h3><p>'+b.number+' · '+b.day+' · '+(balance(b)?cash(balance(b))+' due':'Paid')+'</p></div>'+button('View invoice','bill',b.id)+'</div>').join('')||'<p>Open a scheduled visit to create an invoice with its checklist.</p>')+'</div>':schedule());
  if($('#search'))$('#search').oninput=e=>$('#list').innerHTML=clientRows(e.target.value);
 }
 $('#account').onclick=account;
 document.addEventListener('click',async e=>{
  const target=e.target.closest('[data-action]');if(!target)return;
  const {action,id}=target.dataset,v=visit(id),b=db.bills.find(x=>x.id===id);
+ if(financeAction(action,id))return;
  switch(action){
  case 'close':modal.close();form.oninput=null;return;
  case 'account':return account();
  case 'sample':modal.close();return;
- case 'backup':await pending;return download('Glass-Slipper-'+today()+'.json',revision,'application/json');
+ case 'backup':return backup();
  case 'restore':return restore();
- case 'lock':await pending;location.reload();return;
+ case 'lock':await pending;if(!saveFailed)location.reload();return;
  case 'page':page=id;selected='';if(page==='Today'){day=today();monthView=false}if(page==='Calendar')monthView=true;break;
  case 'date':day=id;page=day===today()?'Today':'Calendar';break;
  case 'toggle':monthView=!monthView;break;
@@ -216,11 +223,12 @@ document.addEventListener('click',async e=>{
  case 'editVisit':return editVisit(id);
  case 'visit':return showVisit(id);
  case 'complete':v.done=!v.done;return finish();
- case 'cancel':if(confirm('Cancel this visit? Remove any exported calendar event separately.')){db.visits=db.visits.filter(item=>item.id!==id);finish()}return;
+ case 'cancel':if(db.logs.some(l=>l.visit===id)||db.expenses?.some(e=>e.visit===id)||v.before||v.after||v.quote)return alert('This visit has linked records. Keep it for your records or reschedule it.');if(confirm('Cancel this visit? Remove any exported calendar event separately.')){db.visits=db.visits.filter(item=>item.id!==id);finish()}return;
  case 'series':return calendar(db.visits.filter(x=>x.series===v.series));
  case 'ics':return calendar([v]);
  case 'exportDay':return calendar(db.visits.filter(v=>v.day===day));
  case 'google':{const c=client(v.client);window.open('https://calendar.google.com/calendar/render?'+new URLSearchParams({action:'TEMPLATE',text:c.name+' · '+v.service,location:c.address||'',dates:eventTimes(v).join('/')}),'_blank','noopener');return}
+ case 'visitProduct':return product(v.client,'',v.id);
  case 'product':return product(id);
  case 'editLog':return product('',id);
  case 'invoice':return invoice(id);
@@ -230,17 +238,17 @@ document.addEventListener('click',async e=>{
  case 'editInvoice':return invoice(id,true);
  case 'bill':return showBill(id);
  case 'print':$('.print').innerHTML=billHTML(b);modal.close();window.print();$('.print').innerHTML='';return;
- case 'payment':return openForm('Record payment',select('Payment method','method',['Venmo','Zelle','Cash','Check','Other'])+field('Amount received','amount',balance(b),'number','required min=".01" step=".01" max="'+balance(b)+'"')+field('Date paid','day',today(),'date'),'Record payment',d=>{b.payments.push(d);finish();showBill(id)});
+ case 'payment':return openForm('Record payment',select('Payment method','method',['Venmo','Zelle','Cash','Check','Other'])+field('Amount received','amount',balance(b),'number','required min=".01" step=".01" max="'+balance(b)+'"')+field('Date paid','day',today(),'date','required max="'+today()+'"'),'Record payment',d=>{b.payments.push(d);finish();showBill(id)});
  case 'undo':if(confirm('Remove the last payment record?')){b.payments.pop();finish();showBill(id)}return;
  }
  render();
 });
-render();
+bootVault();
 if(location.protocol==="https:" && "serviceWorker" in navigator)navigator.serviceWorker.register("./sw.js").catch(()=>{});
-if(localStorage.getItem(storageName))account();
+
 let away;
 document.addEventListener('visibilitychange',async()=>{
  if(document.hidden){away=Date.now();return}
- if(key&&away&&Date.now()-away>300000){await pending;location.reload()}
+ if(key&&away&&Date.now()-away>300000){await pending;if(!saveFailed)location.reload()}
 });
 </script></body></html>

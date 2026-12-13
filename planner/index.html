@@ -55,7 +55,7 @@ input,textarea,select{background:#fffefa;border-color:#c9c3b8;border-radius:2px}
 @media(max-width:740px){.homehead{align-items:flex-start;flex-direction:column;padding-bottom:18px}.homeactions{width:100%}.homeactions>*{flex:1}.home-kpis{grid-template-columns:1fr;margin-bottom:24px}.home-kpis button{display:grid;grid-template-columns:1fr auto;min-height:0;padding:13px 0;border-right:0;border-bottom:1px solid var(--line)}.home-kpis button:first-child{padding-left:0}.home-kpis button span{grid-column:1}.home-kpis button strong{grid-column:2;grid-row:1/3;margin:0;font-size:27px}.home-kpis button small{grid-column:1}.home-columns{grid-template-columns:1fr;gap:28px}.home-visit{grid-template-columns:76px minmax(0,1fr);gap:8px}.home-visit button{grid-column:2;justify-self:start}.home-invoice{grid-template-columns:1fr auto}.home-invoice button{grid-column:2;grid-row:1/3}.home-footer{flex-wrap:wrap}.home-footer span{width:100%;margin:0}.home-footer>*{flex:1}}
 </style>
 <style>
-.checklist-builder{margin:18px 0 4px;border-top:1px solid var(--line);padding-top:10px}.checklist-builder-head{display:flex;align-items:center;justify-content:space-between;padding:8px 0 10px;color:var(--ink);font-size:15px}.checklist-builder-head span{color:var(--muted);font-size:14px;font-weight:500}.checklist-task{display:grid;grid-template-columns:36px minmax(0,1fr) auto;gap:9px;align-items:center;padding:9px 0;border-bottom:1px solid var(--line)}.checklist-task input[type=checkbox]{width:23px;height:23px;min-height:23px;margin:0;justify-self:center;accent-color:var(--navy)}.checklist-task input[type=text]{min-width:0;min-height:48px;height:auto;margin:0;padding:9px 11px;border-radius:7px;font-size:16px}.checklist-task button{min-height:44px;padding:7px 10px;font-size:14px}.checklist-builder>[data-action=addChecklistTask]{width:100%;margin-top:12px;border-style:dashed}.checklist-builder+.sub{margin-top:12px}@media(max-width:420px){.checklist-task{grid-template-columns:34px minmax(0,1fr) auto;gap:6px}.checklist-task button{padding:6px 8px;font-size:13px}}
+.job-checklist{margin:10px 0 4px;border-top:1px solid var(--line)}.job-checklist-head{display:flex;align-items:baseline;justify-content:space-between;gap:10px;padding:12px 0 5px}.job-checklist-head strong{font-size:16px}.job-checklist-head span{font-size:14px;color:var(--muted);font-variant-numeric:tabular-nums}.job-task{display:grid;grid-template-columns:42px minmax(0,1fr) 64px;gap:10px;align-items:center;min-height:58px;padding:7px 0;border-bottom:1px solid var(--line)}.job-task input[type=checkbox]{width:25px;height:25px;min-height:25px;margin:0;justify-self:center;accent-color:var(--navy)}.job-task input[type=text]{margin:0;min-height:48px;padding:9px 12px;font-size:16px}.job-task input[type=checkbox]:checked+input[type=text]{color:var(--muted);text-decoration:line-through}.job-task button{min-height:44px;padding:6px;font-size:13px}.job-checklist>[data-action=addJobTask]{width:100%;margin-top:12px;border-style:dashed}.job-status{margin:12px 0;padding:10px 12px;border-left:3px solid var(--gold);background:#edf2f8;color:var(--ink)}.completed-work{padding-left:20px;margin:8px 0 14px}.completed-work li{padding:3px 0}.bill .completed-work{color:var(--ink)}@media(max-width:420px){.job-task{grid-template-columns:38px minmax(0,1fr) 56px;gap:6px}.job-task button{font-size:12px;padding:5px}}
 </style>
 </head><body>
 <header><div class="bar"><div class="brand"><svg viewBox="0 0 50 50" aria-hidden="true"><path d="M4 37Q25 30 46 37L43 44Q25 49 7 44Z" fill="#315b94" stroke="#dcb66e" stroke-width="1.2"/><path d="M4 35Q17 34 29 16L36 10Q45 15 40 27L39 42H36L34 28Q28 29 24 38Q17 45 4 39Z" fill="#d4ebff" stroke="#fff"/><path d="M3 39Q18 45 24 38L34 28" fill="none" stroke="#dcb66e" stroke-width="2"/><path fill="#ffe2ad" d="M12 3L14 11L22 13L14 15L12 23L10 15L2 13L10 11Z"/></svg>Glass Slipper Clean</div><button id="account"></button></div><nav aria-label="Planner"></nav></header>
@@ -247,7 +247,8 @@ function editVisit(id,cid){
  for(let i=0;i<count;i++){
  let next=add(d.day,i*({Weekly:7,Daily:1,'Every two weeks':14}[d.repeat]||0));
  if(d.repeat==='Monthly'){const base=date(d.day),m=base.getMonth()+i;next=iso(new Date(base.getFullYear(),m,Math.min(base.getDate(),new Date(base.getFullYear(),m+1,0).getDate())))}
- const item={...v,...d,series,extras:selectedExtras(d,v),id:i?uid():v.id,day:next,dayBefore:!!d.dayBefore,hour:!!d.hour,confirm:!!d.confirmClient,checked:d.scope===v.scope?v.checked:[]};
+ const visitChecklist=d.scope===v.scope?visitTasks(v).map(t=>({...t,id:i?uid():t.id})):lines(d.scope).map(text=>({id:uid(),text,done:false}));
+ const item={...v,...d,series,extras:selectedExtras(d,v),tasks:visitChecklist,id:i?uid():v.id,day:next,dayBefore:!!d.dayBefore,hour:!!d.hour,confirm:!!d.confirmClient,checked:visitChecklist.map((t,n)=>t.done?n:-1).filter(n=>n>=0)};
  if(minutes(item)+Number(item.duration)>1440){$('[role=alert]').textContent='Choose a visit ending by midnight.';return}
  entries.push(item);
  }
@@ -259,10 +260,32 @@ function editVisit(id,cid){
  setupTemplate();
 }
 const lines=s=>String(s||'').split('\n').map(x=>x.trim()).filter(Boolean);
+function visitTasks(v){
+ if(!Array.isArray(v.tasks)){
+  const checked=new Set(v.checked||[]);
+  v.tasks=lines(v.scope).map((text,index)=>({id:uid(),text,done:checked.has(index)}));
+ }
+ return v.tasks;
+}
+function jobTaskRow(task,visitId){
+ return '<div class="job-task" data-task-id="'+esc(task.id)+'" data-visit-id="'+esc(visitId)+'"><input type="checkbox" class="job-task-done" aria-label="Mark task complete" '+(task.done?'checked':'')+'><input type="text" class="job-task-text" value="'+esc(task.text)+'" placeholder="Add work item…" aria-label="Work item"><button type="button" data-action="removeJobTask" aria-label="Remove work item">Remove</button></div>';
+}
+function syncJobForm(v){
+ v.tasks=Array.from(form.querySelectorAll('.job-task')).map(row=>({id:row.dataset.taskId||uid(),text:row.querySelector('.job-task-text').value,done:row.querySelector('.job-task-done').checked}));
+ v.scope=v.tasks.map(t=>t.text.trim()).filter(Boolean).join('\n');
+ v.checked=v.tasks.map((t,i)=>t.done?i:-1).filter(i=>i>=0);
+ v.notes=form.elements.notes?.value||'';
+ (v.extras||[]).forEach((x,i)=>{const input=form.elements['doneExtra'+i];if(input)x.done=input.checked});
+ save();
+}
 function showVisit(id){
- const v=visit(id),c=client(v.client),bill=db.bills.find(b=>b.visit===id);
- openForm(c.name,'<p>'+fmt(v.day)+' · '+time(v.time)+' · '+v.duration+' min</p><h3 class="space">'+esc(v.service)+' · '+cash(visitValue(v))+'</h3><p>'+esc(c.address)+'</p><p class="note space">'+esc(c.notes)+'</p><div class="tools">'+button('Edit visit','editVisit',id)+button('Client','client',c.id)+button('Log product','visitProduct',id)+button('Time & photos','visitDetails',id)+button(v.quote?.approvedBy?'Approved estimate':'Estimate','estimate',id)+'</div><div class="sheet"><h3>Apple Calendar</h3><p class="sub">Open the file and add the event. Check its alerts in Calendar. When rescheduling, remove the old calendar event.</p><div class="tools">'+primary('Add to Apple Calendar','ics',id)+(v.series&&db.visits.filter(x=>x.series===v.series).length>1?button('Export recurring visits','series',id):'')+button('Google Calendar','google',id)+'</div></div><h3 class="space">Visit checklist</h3>'+lines(v.scope).map((x,i)=>check(esc(x),'item'+i,v.checked?.includes(i))).join('')+((v.extras||[]).length?'<h3 class="space">Add-ons</h3>'+v.extras.map((x,i)=>check(esc(x.label)+(x.price===''?' · Price pending':' · '+cash(x.price)),'doneExtra'+i,x.done)).join(''):'')+area('Private visit notes','notes',v.notes)+'<div class="tools">'+primary(v.done?'Reopen visit':'Mark complete','complete',id)+button(bill?'View invoice':'Create invoice','invoice',id)+(!bill?button('Cancel visit','cancel',id,'danger'):'')+'</div><p class="sub space">Checklist and notes save as you work.</p>');
- form.oninput=()=>{v.checked=lines(v.scope).map((_,i)=>i).filter(i=>form.elements['item'+i].checked);v.notes=form.elements.notes.value;(v.extras||[]).forEach((x,i)=>x.done=form.elements['doneExtra'+i].checked);save()};
+ const v=visit(id),c=client(v.client),bill=db.bills.find(b=>b.visit===id),tasks=visitTasks(v);
+ const status=v.done?'Visit complete':v.started?'Job in progress':'Not started';
+ const statusText=v.startedAt?' · Started '+new Date(v.startedAt).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'}):'';
+ const completed=tasks.filter(t=>t.done&&t.text.trim()).length;
+ openForm(c.name,'<p>'+fmt(v.day)+' · '+time(v.time)+' · '+v.duration+' min</p><h3 class="space">'+esc(v.service)+' · '+cash(visitValue(v))+'</h3><p>'+esc(c.address)+'</p><p class="note space">'+esc(c.notes||'')+'</p><p class="job-status"><strong>'+status+'</strong>'+esc(statusText)+(tasks.length?' <span>· '+completed+' of '+tasks.filter(t=>t.text.trim()).length+' tasks complete</span>':'')+'</p><div class="tools">'+(!v.started&&!v.done?primary('Start job','startJob',id):'')+button('Edit visit','editVisit',id)+button('Client','client',c.id)+button('Log product','visitProduct',id)+button('Time & photos','visitDetails',id)+button(v.quote?.approvedBy?'Approved estimate':'Estimate','estimate',id)+'</div><div class="sheet"><h3>Apple Calendar</h3><p class="sub">Open the file and add the event. Check its alerts in Calendar. When rescheduling, remove the old calendar event.</p><div class="tools">'+primary('Add to Apple Calendar','ics',id)+(v.series&&db.visits.filter(x=>x.series===v.series).length>1?button('Export recurring visits','series',id):'')+button('Google Calendar','google',id)+'</div></div><section class="job-checklist"><div class="job-checklist-head"><strong>Work checklist</strong><span><b id="jobProgress">'+completed+'</b> / '+tasks.filter(t=>t.text.trim()).length+' complete</span></div><div id="jobTasks">'+tasks.map(task=>jobTaskRow(task,id)).join('')+'</div><button type="button" data-action="addJobTask" data-id="'+esc(id)+'">+ Add task</button></section>'+((v.extras||[]).length?'<h3 class="space">Add-ons</h3>'+v.extras.map((x,i)=>check(esc(x.label)+(x.price===''?' · Price pending':' · '+cash(x.price)),'doneExtra'+i,x.done)).join(''):'')+area('Private visit notes','notes',v.notes)+'<div class="tools">'+primary(v.done?'Reopen visit':'Mark complete','complete',id)+button(bill?'View invoice':'Create invoice','invoice',id)+(!bill?button('Cancel visit','cancel',id,'danger'):'')+'</div><p class="sub space">Changes save on this visit only. Checked work is carried to its itemized invoice.</p>');
+ form.oninput=()=>syncJobForm(v);
+ form.onchange=()=>{syncJobForm(v);const count=v.tasks.filter(t=>t.done&&t.text.trim()).length,total=v.tasks.filter(t=>t.text.trim()).length;const output=$('#jobProgress');if(output)output.textContent=String(count);const tally=form.querySelector('.job-checklist-head span');if(tally)tally.innerHTML='<b id="jobProgress">'+count+'</b> / '+total+' complete'};
 }
 const stamp=d=>d.toISOString().replace(/[-:]/g,'').split('.')[0]+'Z';
 function eventTimes(v){const start=new Date(v.day+'T'+v.time);return [stamp(start),stamp(new Date(start.getTime()+Number(v.duration)*60000))]}
@@ -295,7 +318,8 @@ const total=b=>b.items.reduce((sum,item)=>sum+Math.round(item.price*100),0)/100;
 const paid=b=>b.payments.reduce((sum,p)=>sum+Math.round(p.amount*100),0)/100;
 const balance=b=>Math.round((total(b)-paid(b))*100)/100;
 function billHTML(b){
- return '<article class="bill"><img alt="" src="'+logo+'"><h2>Glass Slipper Clean</h2><strong>'+(b.estimate?'Estimate ':'Invoice ')+esc(b.number)+'</strong><p>Issued '+b.issued+' · Visit '+b.day+(b.due?' · Due '+esc(b.due):'')+'</p><h3 class="space">Bill to '+esc(b.name)+'</h3>'+b.items.map(i=>'<div class="row"><span>'+esc(i.label)+'</span><strong>'+cash(i.price)+'</strong></div>').join('')+'<div class="row">Total <b>'+cash(total(b))+'</b></div>'+b.payments.map(p=>'<p>'+esc(p.method)+' · '+p.day+' · '+cash(p.amount)+'</p>').join('')+'<div class="row money">'+(b.estimate?'Estimate ':'Balance ')+cash(balance(b))+'</div><h3 class="space">'+(b.completed?'Work completed':'Agreed checklist')+'</h3><p>'+esc(lines(b.scope).map(x=>'• '+x).join('\n'))+'</p><p class="space">'+esc(balance(b)?b.instructions:'')+'</p>'+(balance(b)?paymentHTML(b):'')+'</article>';
+ const completed=lines(b.scope);
+ return '<article class="bill"><img alt="" src="'+logo+'"><h2>Glass Slipper Clean</h2><strong>'+(b.estimate?'Estimate ':'Invoice ')+esc(b.number)+'</strong><p>Issued '+b.issued+' · Visit '+b.day+(b.due?' · Due '+esc(b.due):'')+'</p><h3 class="space">Bill to '+esc(b.name)+'</h3>'+b.items.map(i=>'<div class="row"><span>'+esc(i.label)+'</span><strong>'+cash(i.price)+'</strong></div>').join('')+'<div class="row">Total <b>'+cash(total(b))+'</b></div>'+b.payments.map(p=>'<p>'+esc(p.method)+' · '+p.day+' · '+cash(p.amount)+'</p>').join('')+'<div class="row money">'+(b.estimate?'Estimate ':'Balance ')+cash(balance(b))+'</div><h3 class="space">'+(b.completed?'Work completed':'Agreed checklist')+'</h3>'+(completed.length?'<ul class="completed-work">'+completed.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul>':'<p>No completed tasks were recorded.</p>')+'<p class="space">'+esc(balance(b)?b.instructions:'')+'</p>'+(balance(b)?paymentHTML(b):'')+'</article>';
 }
 function render(){
  form.oninput=null;
@@ -339,7 +363,10 @@ document.addEventListener('click',async e=>{
  case 'deleteChecklist':if(confirm('Delete this saved checklist? Existing visits will keep their current tasks.')){db.customLists.splice(Number(id),1);finish()}return;
  case 'editVisit':return editVisit(id);
  case 'visit':return showVisit(id);
- case 'complete':v.done=!v.done;return finish();
+ case 'startJob':v.started=true;v.startedAt=v.startedAt||new Date().toISOString();save();return showVisit(id);
+ case 'addJobTask':{if(!v)return;const tasks=visitTasks(v),task={id:uid(),text:'',done:false};tasks.push(task);const list=$('#jobTasks');if(list){list.insertAdjacentHTML('beforeend',jobTaskRow(task,id));const row=list.lastElementChild;syncJobForm(v);row.querySelector('.job-task-text').focus()}return}
+ case 'removeJobTask':{const row=target.closest('.job-task'),visitId=row?.dataset.visitId,job=visit(visitId);row?.remove();if(job){syncJobForm(job);const count=job.tasks.filter(t=>t.done&&t.text.trim()).length,total=job.tasks.filter(t=>t.text.trim()).length;const tally=form.querySelector('.job-checklist-head span');if(tally)tally.innerHTML='<b id="jobProgress">'+count+'</b> / '+total+' complete'}return}
+ case 'complete':v.done=!v.done;if(v.done){v.started=true;v.startedAt=v.startedAt||new Date().toISOString();v.completedAt=new Date().toISOString()}else delete v.completedAt;save();return showVisit(id);
  case 'cancel':if(db.logs.some(l=>l.visit===id)||db.expenses?.some(e=>e.visit===id)||v.before||v.after||v.quote)return alert('This visit has linked records. Keep it for your records or reschedule it.');if(confirm('Cancel this visit? Remove any exported calendar event separately.')){db.visits=db.visits.filter(item=>item.id!==id);finish()}return;
  case 'series':return calendar(db.visits.filter(x=>x.series===v.series));
  case 'ics':return calendar([v]);

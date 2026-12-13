@@ -1,4 +1,4 @@
-const version='gsc-planner-6';
+const version='gsc-planner-7';
 self.addEventListener('install',e=>e.waitUntil(caches.open(version).then(cache=>cache.addAll(['./','./index.html','./invoice.js?v=3','./finance.js?v=4','./vault.js?v=3','./pdf-lib.min.js','./icon.svg','./manifest.webmanifest']))));
 self.addEventListener('fetch',e=>{
  const url=new URL(e.request.url);

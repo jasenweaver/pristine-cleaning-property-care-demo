@@ -40,13 +40,13 @@ function setupTemplate(){
  const name=f.template.value;
  if(!name)return;
  const c=client(f.client.value);
- f.scope.value=(templates[name]||lines(c.scope)).join('\n');
+ f.scope.value=(templates[name]||(db.customLists||[]).find(x=>x.name===name)?.items||lines(c.scope)).join('\n');
  f.service.value=name==='Client checklist'?'Standard clean':name;
  f.amount.value=db.rates?.[name]??c.rate??0;
  };
  f.client.onchange=()=>{
  const c=client(f.client.value);
- f.scope.value=(templates[f.template.value]||lines(c.scope)).join('\n');
+ f.scope.value=(templates[f.template.value]||(db.customLists||[]).find(x=>x.name===f.template.value)?.items||lines(c.scope)).join('\n');
  f.amount.value=db.rates?.[f.template.value]??c.rate??0;
  };
 }
@@ -57,7 +57,7 @@ function invoice(id,edit=false){
  const v=visit(id),existing=db.bills.find(b=>b.visit===id);
  if(existing&&!edit)return showBill(existing.id);
  const c=client(v.client);
- const done=lines(v.scope).filter((_,i)=>v.checked?.includes(i));
+ const done=(Array.isArray(v.tasks)?v.tasks:lines(v.scope).map((text,index)=>({text,done:v.checked?.includes(index)}))).filter(task=>task.done&&task.text.trim()).map(task=>task.text.trim());
  const included=existing?existing.items.slice(1):(v.extras||[]).filter(x=>x.done);
  const scope=existing?existing.scope:done.join('\n');
  openForm(existing?'Edit invoice':'Create invoice','<p class="space">'+esc(existing?.name??c.name)+' · '+v.day+'</p>'+field('Payment due','due',existing?.due||add(existing?.issued||today(),30),'date')+field('Base service','service',existing?.items[0].label??v.service)+field('Base price ($)','price',existing?.items[0].price??v.amount,'number','required min="0" step=".01"')+'<div id="extras">'+included.map(x=>chargeRow(x.label,x.price)).join('')+'</div>'+button('+ Add item','extra')+'<p class="space sub">'+(existing?'Review the saved details before reissuing.':'Only checked tasks and completed add-ons are copied. Review before sharing.')+'</p>'+area('Work completed · one task per line','scope',scope)+area('Payment instructions','instructions',existing?.instructions??(db.paymentSettings?.venmo||db.paymentSettings?.zelle?'Please include the invoice number with your payment.':'Please pay by Zelle or Venmo using the details provided separately.'))+'<p class="space">Private notes and product costs stay off the invoice.</p>','Save & review',d=>{

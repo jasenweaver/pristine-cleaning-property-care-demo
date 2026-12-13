@@ -162,14 +162,21 @@ function showBill(id){
  openForm('Invoice details',billHTML(b)+'<div class="tools">'+primary('Share PDF','share',id)+button('Download PDF','pdf',id)+button('Print','print',id)+button('Edit invoice','editInvoice',b.visit)+(balance(b)>0?button('Record payment','payment',id):'')+(b.payments.length?button('Undo last payment','undo',id):'')+'</div>');
  const share=form.querySelector('[data-action=share]'),downloadButton=form.querySelector('[data-action=pdf]');
  const error=form.querySelector('[role=alert]');
- share.disabled=downloadButton.disabled=true;
+ downloadButton.disabled=true;
  makePDF(b).then(file=>{
- share.disabled=downloadButton.disabled=false;
+ downloadButton.disabled=false;
  downloadButton.onclick=()=>download(file.name,file,file.type);
- share.onclick=async()=>{
- if(!navigator.canShare?.({files:[file]})){downloadButton.click();error.textContent='PDF downloaded. Attach it to your message.';return}
- try{await navigator.share({title:b.number,files:[file]})}
- catch(e){if(e.name!=='AbortError')error.textContent='Use Download PDF to attach the invoice manually.'}
- };
  }).catch(()=>{error.textContent='PDF generation unavailable. Use Print to save a PDF with your device.'});
+ share.textContent='Share interactive invoice';
+ share.onclick=async()=>{
+ try{
+ const invoice={number:b.number,name:b.name,day:b.day,issued:b.issued,due:b.due,items:b.items,scope:b.scope,paid:paid(b),payment:b.payment||{},instructions:b.instructions||''};
+ const bytes=new TextEncoder().encode(JSON.stringify(invoice));
+ let binary='';for(const byte of bytes)binary+=String.fromCharCode(byte);
+ const token=btoa(binary).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+ const url=new URL('payment.html',location.href);url.hash=token;
+ if(navigator.share)await navigator.share({title:'Glass Slipper Clean · '+b.number,text:'View your interactive invoice and choose an optional tip.',url:url.href});
+ else {await navigator.clipboard.writeText(url.href);error.textContent='Interactive invoice link copied.'}
+ }catch(e){if(e.name!=='AbortError')error.textContent='Could not share the invoice link. Try again or copy the page URL.'}
+ };
 }
